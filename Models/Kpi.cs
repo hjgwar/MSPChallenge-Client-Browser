@@ -6,15 +6,26 @@ public sealed record KpiValueDefinition(
     string? ValueDisplayName = null,
     string ValueColor = "#3388ff",
     string? Unit = null,
-    int ValueDependentCountry = -1);
+    int ValueDependentCountry = -1)
+{
+    /// <summary>
+    /// Whether this value is part of the given country's view, following the Unity client's rule: a
+    /// value tied to a country (id above 0, e.g. a port's or an energy producer's country) shows for
+    /// that country; a global value (0) or one that is specific to whichever country is being viewed
+    /// (-1, its data is sliced per country) always shows; and the "all countries" view
+    /// (<paramref name="viewingCountryId"/> of 0 or less) shows everything.
+    /// </summary>
+    public bool AppliesToCountry(int viewingCountryId) =>
+        ValueDependentCountry <= 0 || viewingCountryId <= 0 || ValueDependentCountry == viewingCountryId;
+}
 
 /// <summary>
 /// One KPI category definition (one dashboard widget's data source), from the Game/PolicySimSettings catalog.
 /// </summary>
 /// <param name="UseSiUnitScaling">
 /// When true, the chart auto-scales <see cref="Unit"/>-denominated values with metric prefixes
-/// (k/M/G) instead of showing the raw number. Used for Energy Output (raw Watts), left false
-/// (default) for every catalog-driven category so their existing display is unaffected.
+/// (k/M/G) instead of showing the raw number. Used for the Energy categories (raw Watts), left
+/// false (default) for every catalog-driven category so their existing display is unaffected.
 /// </param>
 public sealed record KpiCategoryDefinition(
     string CategoryName,
@@ -26,6 +37,15 @@ public sealed record KpiCategoryDefinition(
     bool UseSiUnitScaling = false)
 {
     public IReadOnlyList<KpiValueDefinition> ValueDefinitions { get; init; } = ValueDefinitions ?? [];
+
+    /// <summary>
+    /// True when the category's value is the average of its child values rather than their sum (the
+    /// server's "Average" category value type; Sum and Manual are additive). Non-additive values
+    /// can't be stacked, so the widget offers to average the bars instead. The enum may also arrive
+    /// as its number (Sum = 0, Average = 1, Manual = 2).
+    /// </summary>
+    public bool IsAverage =>
+        string.Equals(CategoryValueType, "Average", StringComparison.OrdinalIgnoreCase) || CategoryValueType == "1";
 }
 
 /// <summary>Accumulates per-(month, country) numeric values over time, with global (-1) fallback resolution.</summary>
@@ -101,6 +121,13 @@ public sealed class KpiCategoryState
         Values.FirstOrDefault(v => string.Equals(v.Definition.ValueName, valueName, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
+    /// True when several values share a single defined colour (e.g. the server colours every port
+    /// blue), so the colours can't tell the bars apart and a palette is used instead (see <see cref="KpiPalette"/>).
+    /// </summary>
+    public bool UsesPalette =>
+        Values.Count > 1 && Values.Select(v => v.Definition.ValueColor).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1;
+
+    /// <summary>
     /// Returns the existing value series matching <paramref name="definition"/>'s ValueName, or
     /// creates and appends a new one. Used by Energy Output to add a country's series the first
     /// time it gains an implemented grid.
@@ -113,6 +140,40 @@ public sealed class KpiCategoryState
         var created = new KpiValueState(definition);
         _values.Add(created);
         return created;
+    }
+}
+
+/// <summary>
+/// Procedural bar colours for categories whose values don't have distinct colours of their own,
+/// like the Unity client's "ProceduralColor" scheme: colours are handed out in order and cycle when
+/// they run out. The colours are bright enough to read on the dark dashboard background.
+/// </summary>
+public static class KpiPalette
+{
+    public static readonly IReadOnlyList<string> Colors =
+    [
+        "#4cc9f0", "#f72585", "#ffd166", "#06d6a0", "#ff7a1a", "#b388ff",
+        "#a7d948", "#ef476f", "#3a86ff", "#2ec4b6", "#ff99c8", "#c9884a",
+        "#9d4edd", "#80ed99", "#fcf6bd", "#e5383b", "#8d99ae", "#ffb4a2",
+    ];
+
+    /// <summary>
+    /// The colour per value name for the values currently shown (in display order). Categories with
+    /// their own distinct colours keep them; otherwise the shown values get the palette in order, so
+    /// the legend and chart always agree.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> Resolve(KpiCategoryState category, IEnumerable<KpiValueState> shownValues)
+    {
+        var colors = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var index = 0;
+        foreach (var value in shownValues)
+        {
+            colors[value.Definition.ValueName] = category.UsesPalette
+                ? Colors[index % Colors.Count]
+                : value.Definition.ValueColor;
+            index++;
+        }
+        return colors;
     }
 }
 
@@ -152,7 +213,11 @@ public sealed class KpiWidgetInstance
     /// <summary>Null on either end means "show the full available range" (session start month .. current month).</summary>
     public int? SelectedStartMonth { get; set; }
     public int? SelectedEndMonth { get; set; }
-    public bool Stacked { get; set; }
+    /// <summary>
+    /// Whether the bars of each month are combined into one: stacked for additive categories,
+    /// averaged for <see cref="KpiCategoryDefinition.IsAverage"/> ones. The widget labels the toggle accordingly.
+    /// </summary>
+    public bool CombineBars { get; set; }
 
     /// <summary>ValueNames of the bars the player filtered out; empty means every bar is shown.</summary>
     public HashSet<string> HiddenValueNames { get; } = new(StringComparer.OrdinalIgnoreCase);

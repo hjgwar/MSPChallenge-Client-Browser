@@ -115,7 +115,7 @@ public sealed partial class GameSessionService
                     valueDefinitions.Add(new KpiValueDefinition(
                         ValueName: valueName,
                         ValueDisplayName: ConversionUtils.GetStringProp(valueEl, "valueDisplayName"),
-                        ValueColor: ConversionUtils.GetStringProp(valueEl, "valueColor") ?? "#3388ff",
+                        ValueColor: ConversionUtils.NormalizeHexColor(ConversionUtils.GetStringProp(valueEl, "valueColor")) ?? "#3388ff",
                         Unit: ConversionUtils.GetStringProp(valueEl, "unit"),
                         ValueDependentCountry: ConversionUtils.GetNullableIntProp(valueEl, "valueDependentCountry") ?? -1));
                 }
@@ -124,7 +124,7 @@ public sealed partial class GameSessionService
             result.Add(new KpiCategoryDefinition(
                 CategoryName: categoryName,
                 CategoryDisplayName: ConversionUtils.GetStringProp(categoryEl, "categoryDisplayName"),
-                CategoryColor: ConversionUtils.GetStringProp(categoryEl, "categoryColor") ?? "#3388ff",
+                CategoryColor: ConversionUtils.NormalizeHexColor(ConversionUtils.GetStringProp(categoryEl, "categoryColor")) ?? "#3388ff",
                 CategoryValueType: ConversionUtils.GetStringProp(categoryEl, "categoryValueType") ?? "Sum",
                 Unit: ConversionUtils.GetStringProp(categoryEl, "unit"),
                 ValueDefinitions: valueDefinitions));

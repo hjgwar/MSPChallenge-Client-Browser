@@ -38,7 +38,9 @@ public sealed record PlanGeometryItem(
     IReadOnlyList<double[]> Coordinates,
     string Id           = "",
     string PersistentId = "",
-    int    TypeIndex    = 0);
+    int    TypeIndex    = 0,
+    /// <summary>Owning country of the geometry as sent by the server; 0 when absent.</summary>
+    int    Country      = 0);
 
 
 public sealed record PlanRestrictionIssue(

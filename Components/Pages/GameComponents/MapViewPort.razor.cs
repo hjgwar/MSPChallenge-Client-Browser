@@ -5,11 +5,14 @@ using MSPChallenge_Client_Browser.Models;
 
 namespace MSPChallenge_Client_Browser.Components.Pages.GameComponents;
 
-public partial class MapViewPort
+public partial class MapViewPort : IDisposable
 {
     [Inject] private IJSRuntime JS { get; set; } = default!;
 
     public IJSObjectReference? MapJSModule;
+
+    // Version of the energy output last sent to the map labels (see GameSessionService.EnergyOutputVersion).
+    private int _sentEnergyOutputVersion = -1;
 
     // Layers whose full geometry has already been parsed and added to OpenLayers this
     // session; re-showing them only needs a visibility toggle, not a full rebuild.
@@ -19,12 +22,56 @@ public partial class MapViewPort
     /// <summary>Resolves once <see cref="MapJSModule"/> has been imported and is ready to use.</summary>
     public Task WhenReady => _readyTcs.Task;
 
+    protected override void OnInitialized() => GameSessionService.Changed += OnGameStateChanged;
+
+    public void Dispose() => GameSessionService.Changed -= OnGameStateChanged;
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender)
             return;
         MapJSModule = await JS.InvokeAsync<IJSObjectReference>("import", "/js/map.js");
         _readyTcs.SetResult();
+        await SendEnergyOutputLabelsAsync();
+    }
+
+    private void OnGameStateChanged()
+    {
+        if (MapJSModule is null || _sentEnergyOutputVersion == GameSessionService.EnergyOutputVersion) return;
+        // Snapshot on the calling thread (the one that applied the update) so the dictionary
+        // can't change underneath us, then hop to the component's context to talk to JS.
+        var (version, payload) = BuildEnergyOutputPayload();
+        _ = InvokeAsync(() => SendEnergyOutputLabelsAsync(version, payload));
+    }
+
+    private (int Version, string Payload) BuildEnergyOutputPayload()
+    {
+        var version = GameSessionService.EnergyOutputVersion;
+        var payload = JsonSerializer.Serialize(GameSessionService.GetEnergyOutputSnapshot()
+            .Select(kvp => new { id = kvp.Key, capacity = kvp.Value.Capacity, maxCapacity = kvp.Value.MaxCapacity }));
+        return (version, payload);
+    }
+
+    private async Task SendEnergyOutputLabelsAsync()
+    {
+        var (version, payload) = BuildEnergyOutputPayload();
+        await SendEnergyOutputLabelsAsync(version, payload);
+    }
+
+    /// <summary>
+    /// Pushes the latest per-geometry energy output to the map, which draws "capacity / maxcapacity"
+    /// labels on matching features when zoomed in. Skips versions that were already sent.
+    /// </summary>
+    private async Task SendEnergyOutputLabelsAsync(int version, string payload)
+    {
+        if (MapJSModule is null || version <= _sentEnergyOutputVersion) return;
+
+        try
+        {
+            await MapJSModule.InvokeVoidAsync("setEnergyOutputLabels", payload);
+            _sentEnergyOutputVersion = version;
+        }
+        catch (JSDisconnectedException) { /* circuit already gone */ }
     }
 
     // Public method for UI components

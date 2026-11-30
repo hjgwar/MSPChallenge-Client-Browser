@@ -59,6 +59,7 @@
    --font-size:          15px;
    --font-size-base:     1rem;
    --font-size-small:    0.85rem;
+   --font-size-large:    1.3rem;
 
    /* KPI range slider */
    --slider-track:       rgba(255, 255, 255, 0.18);

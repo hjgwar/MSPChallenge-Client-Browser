@@ -7,8 +7,9 @@ namespace MSPChallenge_Client_Browser.Services;
 /// <summary>
 /// Partial class file containing Energy/CEL domain parsing: per-plan grid definitions (from the
 /// "energy" policy's grids[]), the merged registry of currently-implemented grids, the CEL
-/// simulation output time series (per grid, per country), and the derived "Energy Output" KPI
-/// category fed into the generic KPI Dashboard.
+/// simulation output time series (per grid, per country), the per-geometry source output
+/// ("policy_updates" with policy_type "energy" — output[]), and the derived "Energy Output",
+/// "Energy Production" and "Energy Wasted" KPI categories fed into the generic KPI Dashboard.
 /// <para>
 /// Energy intentionally has its own pipeline, separate from the generic catalog-driven one in
 /// GameSessionService.Kpi.cs (which explicitly skips "CEL"): unlike Ecology/Shipping/Other, there
@@ -18,14 +19,21 @@ namespace MSPChallenge_Client_Browser.Services;
 /// this dynamic catalog still use the same generic widget/chart code as the static ones.
 /// </para>
 /// <para>
-/// Reserved for later: per-geometry network topology/capacity ("policy_updates" with
-/// policy_type "energy" — connections[]/output[]), to support showing live capacity on the map.
-/// Not yet parsed or stored.
+/// Like the Unity client, source output (output[]) is applied before the CEL rows of the same
+/// message are processed, and every month in that message uses that latest snapshot — output[]
+/// itself carries no month. Production is the sum of each source's maxcapacity, Wasted the sum of
+/// (maxcapacity - capacity), both credited to the country of the source geometry.
+/// </para>
+/// <para>
+/// Reserved for later: per-geometry network topology ("policy_updates" connections[]), to support
+/// showing live capacity on the map. Not yet parsed or stored.
 /// </para>
 /// </summary>
 public sealed partial class GameSessionService
 {
-    private const string EnergyOutputCategoryName = "energy_output";
+    private const string EnergyOutputCategoryName     = "energy_output";
+    private const string EnergyProductionCategoryName = "energy_production";
+    private const string EnergyWastedCategoryName     = "energy_wasted";
 
     public IReadOnlyList<KpiCategoryState> EnergyKpiCategories { get; private set; } = [];
 
@@ -34,6 +42,21 @@ public sealed partial class GameSessionService
 
     /// <summary>Raw simulated output per grid (keyed by persistent grid id), as reported by the CEL stream.</summary>
     private readonly Dictionary<int, MonthlyCountrySeries> _energyGridOutput = new();
+
+    /// <summary>Latest reported output per energy geometry (keyed by geometry id), from policy_updates output[].</summary>
+    private readonly Dictionary<string, EnergyGeometryOutput> _energyGeometryOutput = new();
+
+    /// <summary>Increments whenever <see cref="_energyGeometryOutput"/> changes, so consumers (the map labels) only refresh when needed.</summary>
+    public int EnergyOutputVersion { get; private set; }
+
+    /// <summary>A point-in-time copy of the per-geometry source output, safe to enumerate off the WebSocket thread.</summary>
+    public KeyValuePair<string, EnergyGeometryOutput>[] GetEnergyOutputSnapshot() => _energyGeometryOutput.ToArray();
+
+    /// <summary>Owning country per geometry id, taken from plan layer geometry (falling back to the plan's country).</summary>
+    private readonly Dictionary<string, int> _energyGeometryCountry = new();
+
+    /// <summary>(month, persistent grid id) pairs the CEL stream has reported; only these grids count towards that month's production.</summary>
+    private readonly HashSet<(int Month, int GridId)> _energyGridMonthsReported = new();
 
     /// <summary>
     /// Parses one plan policy entry's "grids" array (only meaningful when its policy_type is
@@ -97,6 +120,8 @@ public sealed partial class GameSessionService
     /// </summary>
     private void RebuildEnergyGridRegistry()
     {
+        RebuildEnergyGeometryCountries();
+
         _energyGridRegistry.Clear();
         foreach (var plan in _plans
                      .Where(p => p.State == PlanState.IMPLEMENTED)
@@ -115,9 +140,73 @@ public sealed partial class GameSessionService
 
         if (_energyGridRegistry.Count == 0) return;
 
-        var category = EnsureEnergyOutputCategory();
-        foreach (var countryId in _energyGridRegistry.Values.SelectMany(g => g.Countries.Select(c => c.CountryId)).Distinct())
-            category.GetOrAddValue(BuildEnergyCountryValueDefinition(countryId));
+        EnsureEnergyCategories();
+        // Production/Wasted are credited to source countries, which can differ from the countries
+        // a grid delivers to, so every category gets the union as its set of series.
+        var countryIds = _energyGridRegistry.Values
+            .SelectMany(g => g.Countries.Select(c => c.CountryId)
+                .Concat(g.SourceGeometryIds.Where(_energyGeometryCountry.ContainsKey).Select(id => _energyGeometryCountry[id])))
+            .Distinct();
+        foreach (var countryId in countryIds)
+            foreach (var category in EnergyKpiCategories)
+                category.GetOrAddValue(BuildEnergyCountryValueDefinition(countryId));
+    }
+
+    /// <summary>
+    /// Maps every geometry id in the plan layers to its owning country: the geometry's own country,
+    /// or the owning plan's country when the geometry carries none. Grid sources are referenced by
+    /// geometry id (not persistent id).
+    /// </summary>
+    private void RebuildEnergyGeometryCountries()
+    {
+        _energyGeometryCountry.Clear();
+        foreach (var plan in _plans)
+        foreach (var layer in plan.Layers)
+        foreach (var geometry in layer.Geometry)
+        {
+            if (string.IsNullOrEmpty(geometry.Id)) continue;
+            var country = geometry.Country > 0 ? geometry.Country : plan.Country;
+            if (country > 0) _energyGeometryCountry[geometry.Id] = country;
+        }
+    }
+
+    /// <summary>
+    /// Merges "policy_updates" output[] entries (policy_type "energy") into the per-geometry output
+    /// store: capacity is what the geometry currently delivers, maxcapacity what it could produce.
+    /// Must run before <see cref="ApplyEnergySimulationUpdates"/> within the same message. Updates
+    /// may carry only changed geometries, so existing entries are kept.
+    /// </summary>
+    private void ApplyEnergyOutputUpdates(JsonElement payload)
+    {
+        if (!payload.TryGetProperty("policy_updates", out var updatesEl) || updatesEl.ValueKind != JsonValueKind.Array)
+            return;
+
+        foreach (var policy in updatesEl.EnumerateArray())
+        {
+            if (policy.ValueKind != JsonValueKind.Object) continue;
+            if (!string.Equals(ConversionUtils.GetStringProp(policy, "policy_type"), "energy", StringComparison.OrdinalIgnoreCase)) continue;
+            if (!policy.TryGetProperty("output", out var outputEl) || outputEl.ValueKind != JsonValueKind.Array) continue;
+
+            foreach (var entry in outputEl.EnumerateArray())
+            {
+                var geometryId = ConversionUtils.GetStringProp(entry, "id");
+                if (string.IsNullOrEmpty(geometryId)) continue;
+
+                if ((ConversionUtils.GetStringProp(entry, "active") ?? "1") == "0")
+                {
+                    if (_energyGeometryOutput.Remove(geometryId)) EnergyOutputVersion++;
+                    continue;
+                }
+
+                var output = new EnergyGeometryOutput(
+                    ConversionUtils.GetDoubleProp(entry, "capacity"),
+                    ConversionUtils.GetDoubleProp(entry, "maxcapacity"));
+                if (_energyGeometryOutput.TryGetValue(geometryId, out var existing) && existing == output) continue;
+
+                _energyGeometryOutput[geometryId] = output;
+                EnergyOutputVersion++;
+            }
+        }
     }
 
     /// <summary>
@@ -125,7 +214,8 @@ public sealed partial class GameSessionService
     /// store, then recomputes the per-country "Energy Output" totals for every (month, country) pair
     /// touched by this batch — summing across every grid currently in <see cref="_energyGridRegistry"/>
     /// that lists that country, since a shared/interconnector grid reports one row per country and a
-    /// country can own multiple grids. Independent of "plan" being present, like ApplyKpiSimulationUpdates.
+    /// country can own multiple grids. Production and Wasted are then recomputed for every touched
+    /// month. Independent of "plan" being present, like ApplyKpiSimulationUpdates.
     /// </summary>
     private void ApplyEnergySimulationUpdates(JsonElement payload)
     {
@@ -155,12 +245,14 @@ public sealed partial class GameSessionService
                 series.SetValue(month, countryId, actual);
 
                 touched.Add((month, countryId));
+                _energyGridMonthsReported.Add((month, gridId));
             }
         }
 
         if (touched.Count == 0) return;
 
-        var category = EnsureEnergyOutputCategory();
+        EnsureEnergyCategories();
+        var category = GetEnergyCategory(EnergyOutputCategoryName);
         foreach (var (month, countryId) in touched)
         {
             var total = _energyGridRegistry.Values
@@ -173,23 +265,93 @@ public sealed partial class GameSessionService
             // series must resolve the same way regardless of the tab's (here: absent) country filter.
             category.GetOrAddValue(BuildEnergyCountryValueDefinition(countryId)).SetValue(month, -1, total);
         }
+
+        ApplyEnergyProductionAndWaste(touched.Select(t => t.Month).Distinct());
     }
 
-    private KpiCategoryState EnsureEnergyOutputCategory()
+    /// <summary>
+    /// Recomputes the "Energy Production" (sum of source maxcapacity) and "Energy Wasted" (sum of
+    /// maxcapacity - capacity) totals per source country for each given month, from the latest
+    /// source output snapshot. Only grids the CEL stream reported for that month are counted.
+    /// Sources without a known output entry or country are skipped. Every existing series gets a
+    /// value (0 when it has no sources) so charts have no gaps.
+    /// </summary>
+    private void ApplyEnergyProductionAndWaste(IEnumerable<int> months)
     {
-        var existing = EnergyKpiCategories.FirstOrDefault(c => c.Definition.CategoryName == EnergyOutputCategoryName);
-        if (existing is not null) return existing;
+        var productionCategory = GetEnergyCategory(EnergyProductionCategoryName);
+        var wastedCategory = GetEnergyCategory(EnergyWastedCategoryName);
 
-        var definition = new KpiCategoryDefinition(
-            CategoryName: EnergyOutputCategoryName,
-            CategoryDisplayName: "Energy Output",
-            CategoryColor: "#f0ad4e",
-            CategoryValueType: "Sum",
-            Unit: "W",
-            UseSiUnitScaling: true);
-        var created = new KpiCategoryState(definition, CelSimulationType);
-        EnergyKpiCategories = [created];
-        return created;
+        foreach (var month in months)
+        {
+            var production = new Dictionary<int, double>();
+            var wasted = new Dictionary<int, double>();
+
+            foreach (var grid in _energyGridRegistry.Values)
+            {
+                if (!_energyGridMonthsReported.Contains((month, grid.PersistentId))) continue;
+
+                foreach (var geometryId in grid.SourceGeometryIds)
+                {
+                    if (!_energyGeometryOutput.TryGetValue(geometryId, out var output)) continue;
+                    if (!_energyGeometryCountry.TryGetValue(geometryId, out var countryId)) continue;
+
+                    production[countryId] = production.GetValueOrDefault(countryId) + output.MaxCapacity;
+                    wasted[countryId] = wasted.GetValueOrDefault(countryId) + Math.Max(0, output.MaxCapacity - output.Capacity);
+                }
+            }
+
+            foreach (var countryId in production.Keys)
+            {
+                productionCategory.GetOrAddValue(BuildEnergyCountryValueDefinition(countryId));
+                wastedCategory.GetOrAddValue(BuildEnergyCountryValueDefinition(countryId));
+            }
+
+            // Global (-1) key for the same reason as Energy Output.
+            foreach (var value in productionCategory.Values)
+                value.SetValue(month, -1, production.GetValueOrDefault(value.Definition.ValueDependentCountry));
+            foreach (var value in wastedCategory.Values)
+                value.SetValue(month, -1, wasted.GetValueOrDefault(value.Definition.ValueDependentCountry));
+        }
+    }
+
+    /// <summary>
+    /// Creates the three Energy categories together, so the dashboard's Energy tab (which only
+    /// auto-populates its widgets once) sees all of them at the same time.
+    /// </summary>
+    private void EnsureEnergyCategories()
+    {
+        if (EnergyKpiCategories.Count > 0) return;
+
+        EnergyKpiCategories =
+        [
+            CreateEnergyCategory(EnergyOutputCategoryName, "Energy Output", "#f0ad4e"),
+            CreateEnergyCategory(EnergyProductionCategoryName, "Energy Production", "#5cb85c"),
+            CreateEnergyCategory(EnergyWastedCategoryName, "Energy Wasted", "#d9534f"),
+        ];
+    }
+
+    private static KpiCategoryState CreateEnergyCategory(string categoryName, string displayName, string color) =>
+        new(new KpiCategoryDefinition(
+                CategoryName: categoryName,
+                CategoryDisplayName: displayName,
+                CategoryColor: color,
+                CategoryValueType: "Sum",
+                Unit: "W",
+                UseSiUnitScaling: true),
+            CelSimulationType);
+
+    private KpiCategoryState GetEnergyCategory(string categoryName) =>
+        EnergyKpiCategories.First(c => c.Definition.CategoryName == categoryName);
+
+    private void ResetEnergyState()
+    {
+        _energyGridRegistry.Clear();
+        _energyGridOutput.Clear();
+        _energyGeometryOutput.Clear();
+        EnergyOutputVersion++;
+        _energyGeometryCountry.Clear();
+        _energyGridMonthsReported.Clear();
+        EnergyKpiCategories = [];
     }
 
     private KpiValueDefinition BuildEnergyCountryValueDefinition(int countryId)

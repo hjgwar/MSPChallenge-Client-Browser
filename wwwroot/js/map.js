@@ -2,6 +2,7 @@
 // Requires: ol (OpenLayers global) and proj4 (global) loaded before this module.
 
 import { makeDraggable } from './draggable.js';
+import { formatSiValue } from './units.js';
 
 // Register EPSG:3035 (ETRS89 / LAEA Europe) with proj4 and tell OpenLayers about it.
 proj4.defs('EPSG:3035',
@@ -14,6 +15,13 @@ const vectorLayers = {};  // layerId -> ol.layer.Vector
 const rasterLayers = {};  // layerId -> ol.layer.Image
 // Stores the original (pre-colormap) greyscale canvas per raster layer for click hit-testing.
 const rasterRawCanvases = {};  // layerId -> { canvas: OffscreenCanvas, extent: [minX,minY,maxX,maxY] }
+
+// Energy geometry id -> "capacity / maxcapacity" label text. Looked up while styling (rather than
+// stored on the features) because layers and projected features are rebuilt often.
+let energyOutputLabels = new Map();
+// Map resolution (metres per pixel) below which energy labels are drawn; zoomed out, hundreds of
+// cable and source labels would overlap.
+const ENERGY_LABEL_MAX_RESOLUTION = 50;
 
 // Decode a data URL into an OffscreenCanvas (preserving the raw pixel data).
 function decodeToOffscreenCanvas(dataUrl) {
@@ -118,7 +126,11 @@ export function addVectorLayer(layerId, geometriesJson, geoType, typeColors, vis
         if (feature.get('_projHidden')) return null;
         const idx = feature.get('mspType') ?? 0;
         const hex = colors[idx] ?? colors[0] ?? '#3388ff';
-        const label = (labelKey && resolution < 5000) ? (feature.get('mspLabel') || '') : '';
+        const energyLabel = resolution < ENERGY_LABEL_MAX_RESOLUTION
+            ? energyOutputLabels.get(String(feature.get('mspId')))
+            : undefined;
+        const label = energyLabel ?? ((labelKey && resolution < 5000) ? (feature.get('mspLabel') || '') : '');
+        const isPoint = feature.getGeometry()?.getType() === 'Point';
         return new ol.style.Style({
             fill:   new ol.style.Fill({ color: hexToRgba(hex, 0.45) }),
             stroke: new ol.style.Stroke({ color: hexToRgba(hex, 0.9), width: 1.5 }),
@@ -132,7 +144,7 @@ export function addVectorLayer(layerId, geometriesJson, geoType, typeColors, vis
                 font: `${labelFontPx}px/1 sans-serif`,
                 fill:   new ol.style.Fill({ color: '#ffffff' }),
                 stroke: new ol.style.Stroke({ color: '#333333', width: 2.5 }),
-                offsetY: -14,
+                offsetY: (isPoint || energyLabel === undefined) ? -14 : 0, // energy labels on polygons/lines sit on the shape itself
                 overflow: true
             }) : null
         });
@@ -146,6 +158,21 @@ export function addVectorLayer(layerId, geometriesJson, geoType, typeColors, vis
     layer.setVisible(visible);
     map.addLayer(layer);
     vectorLayers[layerId] = layer;
+}
+
+/**
+ * Replaces the per-geometry energy output used for "capacity / maxcapacity" map labels and
+ * restyles the vector layers. Only features whose mspId has an entry are labelled.
+ * @param {string} outputJson - JSON: [{ id, capacity, maxCapacity }] in Watts
+ */
+export function setEnergyOutputLabels(outputJson) {
+    energyOutputLabels = new Map(JSON.parse(outputJson).map(o => [
+        String(o.id),
+        `${formatSiValue(o.capacity, 'W')} / ${formatSiValue(o.maxCapacity, 'W')}`
+    ]));
+    for (const layer of Object.values(vectorLayers)) {
+        if (typeof layer.getSource === 'function') layer.changed();
+    }
 }
 
 /**

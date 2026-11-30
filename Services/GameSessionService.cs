@@ -244,7 +244,8 @@ public sealed partial class GameSessionService : IAsyncDisposable
                                         var persId  = ConversionUtils.GetStringProp(g, "persistent") ?? "";
                                         var typeStr = ConversionUtils.GetStringProp(g, "type")       ?? "0";
                                         var typeIdx = int.TryParse(typeStr, out var ti) ? ti : 0;
-                                        geometries.Add(new PlanGeometryItem(pts, geoId, persId, typeIdx));
+                                        var geoCountry = ConversionUtils.GetIntProp(g, "country");
+                                        geometries.Add(new PlanGeometryItem(pts, geoId, persId, typeIdx, geoCountry));
                                     }
                                 }
                             }
@@ -373,6 +374,8 @@ public sealed partial class GameSessionService : IAsyncDisposable
             });
         }
 
+        // Source output must be in place before the CEL rows are turned into Production/Wasted.
+        ApplyEnergyOutputUpdates(payload);
         ApplyEnergySimulationUpdates(payload);
     }
 
@@ -444,6 +447,7 @@ public sealed partial class GameSessionService : IAsyncDisposable
         _plans.Clear();
         _planMessagesByPlanId.Clear();
         _nextPlanMessageSequence = 1;
+        ResetEnergyState();
 
         DependencyGroups  = [];
         DependencyLinks   = [];

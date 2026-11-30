@@ -186,13 +186,14 @@ public partial class KpiDashboard : ComponentBase, IDisposable
         }
     }
 
-    // ── Country selector (Shipping/Other/Favourites only; Ecology and Energy KPIs are global-only —
-    // Energy Output already shows one series per country, so there's nothing to filter by) ──
+    // ── Country selector (every tab but Ecology, whose KPIs are global-only: we don't want to suggest
+    // that species belong to a country). Null = "My country" (the Unity client's default), 0 = all countries. ──
     private int? ActiveSelectedCountryId
     {
         get => _activeTab switch
         {
             KpiTab.Shipping   => UiState.SelectedShippingCountryId,
+            KpiTab.Energy     => UiState.SelectedEnergyCountryId,
             KpiTab.Other      => UiState.SelectedOtherCountryId,
             KpiTab.Favourites => UiState.SelectedFavouritesCountryId,
             _                 => null,
@@ -202,19 +203,38 @@ public partial class KpiDashboard : ComponentBase, IDisposable
             switch (_activeTab)
             {
                 case KpiTab.Shipping:   UiState.SelectedShippingCountryId = value; break;
+                case KpiTab.Energy:     UiState.SelectedEnergyCountryId = value; break;
                 case KpiTab.Other:      UiState.SelectedOtherCountryId = value; break;
                 case KpiTab.Favourites: UiState.SelectedFavouritesCountryId = value; break;
             }
         }
     }
 
-    private int ViewingCountryId => ActiveSelectedCountryId ?? OwnCountryId;
+    private bool HasCountrySelector => _activeTab != KpiTab.Ecology;
 
-    private string SelectedCountryIdString => ActiveSelectedCountryId?.ToString() ?? "own";
+    /// <summary>The country id widgets should view; 0 or less means "all countries" (also used for Ecology, which has no selector).</summary>
+    private int ViewingCountryId => !HasCountrySelector ? -1 : ActiveSelectedCountryId switch
+    {
+        null => OwnCountryId,
+        0    => -1,
+        var id => id.Value,
+    };
+
+    private string SelectedCountryIdString => ActiveSelectedCountryId switch
+    {
+        null => "own",
+        0    => "all",
+        var id => id.Value.ToString(),
+    };
 
     private void OnCountryChanged(ChangeEventArgs e)
     {
         var raw = e.Value?.ToString();
-        ActiveSelectedCountryId = string.IsNullOrEmpty(raw) || raw == "own" ? null : int.Parse(raw);
+        ActiveSelectedCountryId = raw switch
+        {
+            null or "" or "own" => null,
+            "all"               => 0,
+            _                   => int.Parse(raw),
+        };
     }
 }

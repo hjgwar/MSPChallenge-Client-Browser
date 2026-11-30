@@ -15,6 +15,8 @@ if (builder.Environment.IsDevelopment())
     });
 
     // Allow plain HTTP and self-signed HTTPS certs when targeting a local game server.
+    builder.Services.Configure<HttpTrafficLoggingOptions>(
+        builder.Configuration.GetSection(HttpTrafficLoggingOptions.SectionName));
     builder.Services.AddTransient<HttpTrafficLoggingHandler>();
     builder.Services.AddHttpClient(string.Empty)
         .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler

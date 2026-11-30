@@ -3,6 +3,7 @@
 // so state is tracked per container id rather than via module-level singletons.
 import * as d3 from 'https://cdn.jsdelivr.net/npm/d3@7/+esm';
 import { makeDraggable } from './draggable.js';
+import { formatValue, formatSiValue, pickSiPrefix } from './units.js';
 
 const _widgetLayouts = new Map(); // widgetId -> cleanup fn
 const _charts  = new Map(); // containerId -> cleanup fn
@@ -22,35 +23,6 @@ let _tooltipEl = null;
 
 function prettyUnit(unit) {
     return unit ? unit.replace(/(\w)2\b/g, '$1\u00B2') : ''; // km2 -> km²
-}
-
-function formatValue(value) {
-    // Small values (e.g. bycatch) keep three significant digits instead of rounding to 0.
-    const options = Math.abs(value) < 1 ? { maximumSignificantDigits: 3 } : { maximumFractionDigits: 3 };
-    return value.toLocaleString(undefined, options);
-}
-
-// Metric prefixes, largest first, so the first one whose threshold the value clears wins.
-const SI_PREFIXES = [
-    { threshold: 1e9, suffix: 'G' },
-    { threshold: 1e6, suffix: 'M' },
-    { threshold: 1e3, suffix: 'k' },
-];
-
-/**
- * Formats a value with an auto-scaled metric prefix (k/M/G) applied to baseUnit, e.g.
- * 2537343999 W -> "2.54 GW". Falls back to formatValue()+baseUnit below the smallest prefix.
- * Used for Energy Output (raw Watts), opted into via KpiCategoryDefinition.UseSiUnitScaling.
- */
-function formatSiValue(value, baseUnit) {
-    const abs = Math.abs(value);
-    for (const { threshold, suffix } of SI_PREFIXES) {
-        if (abs >= threshold) {
-            const scaled = (value / threshold).toLocaleString(undefined, { maximumFractionDigits: 2 });
-            return `${scaled} ${suffix}${baseUnit ?? ''}`;
-        }
-    }
-    return `${formatValue(value)}${baseUnit ? ' ' + baseUnit : ''}`;
 }
 
 function showTooltip(event, text) {
@@ -75,9 +47,9 @@ function hideTooltip() {
 // ── Chart ────────────────────────────────────────────────────────────────────
 
 /**
- * Renders a grouped/stacked bar chart for one KPI widget.
+ * Renders a grouped, stacked or averaged bar chart for one KPI widget.
  * @param {string} containerId
- * @param {string} seriesDataJson - JSON: { unit, siScale, stacked, series: [{ name, color, points: [{ month, value }] }] }
+ * @param {string} seriesDataJson - JSON: { unit, siScale, mode: 'grouped'|'stacked'|'averaged', averageColor, series: [{ name, color, points: [{ month, label, value|null }] }] }
  */
 export function renderWidget(containerId, seriesDataJson) {
     const container = document.getElementById(containerId);
@@ -125,10 +97,16 @@ function renderChart(container, data) {
     const months = Array.from(new Set(data.series.flatMap(s => s.points.map(p => p.month)))).sort((a, b) => a - b);
     if (months.length === 0) return;
 
-    const x = d3.scaleBand().domain(months).range([0, innerW]).padding(0.25);
-    const xSub = d3.scaleBand().domain(data.series.map(s => s.name)).range([0, x.bandwidth()]).padding(0.1);
+    const mode = data.mode ?? 'grouped';
+    const formatTooltipValue = v => data.siScale
+        ? formatSiValue(v, data.unit)
+        : formatValue(v) + (data.unit ? ' ' + prettyUnit(data.unit) : '');
+    const bars = buildBars(data, months, mode, formatTooltipValue);
 
-    const maxValue = d3.max(data.series.flatMap(s => s.points.map(p => p.value))) || 1;
+    const x = d3.scaleBand().domain(months).range([0, innerW]).padding(0.25);
+    const xSub = d3.scaleBand().domain(bars.map(b => b.name)).range([0, x.bandwidth()]).padding(0.1);
+
+    const maxValue = d3.max(bars.flatMap(b => b.points.map(p => p.y1))) || 1;
     const y = d3.scaleLinear().domain([0, maxValue * 1.1]).range([innerH, 0]).nice();
 
     const svg = d3.create('svg').attr('width', W).attr('height', H);
@@ -148,8 +126,12 @@ function renderChart(container, data) {
         .attr('font-family', null) // d3-axis forces sans-serif; inherit the app font instead
         .selectAll('text').attr('fill', '#f8f9fa').style('font-size', 'var(--font-size-small)');
 
+    // With SI scaling, one prefix is chosen from the axis maximum and shown in the axis title
+    // (e.g. "GW"), so the tick labels themselves only need to show plain numbers.
+    const siPrefix = data.siScale ? pickSiPrefix(y.domain()[1]) : null;
+
     g.append('g')
-        .call(d3.axisLeft(y).ticks(4).tickFormat(v => data.siScale ? formatSiValue(v, data.unit) : v))
+        .call(d3.axisLeft(y).ticks(4).tickFormat(v => siPrefix ? formatValue(v / siPrefix.threshold) : v))
         .attr('font-family', null)
         .selectAll('text').attr('fill', '#f8f9fa').style('font-size', 'var(--font-size-small)');
 
@@ -159,27 +141,69 @@ function renderChart(container, data) {
         svg.append('text')
             .attr('x', 4).attr('y', 11)
             .attr('fill', '#adb5bd').style('font-size', 'var(--font-size-small)')
-            .text(prettyUnit(data.unit));
+            .text(siPrefix ? `${siPrefix.suffix}${data.unit}` : prettyUnit(data.unit));
     }
 
-    for (const series of data.series) {
-        g.selectAll(`rect.bar-${sanitizeClass(series.name)}`)
-            .data(series.points)
+    // Grouped bars share a month's band side by side; stacked and averaged bars fill it.
+    const grouped = mode === 'grouped';
+    for (const bar of bars) {
+        g.selectAll(`rect.bar-${sanitizeClass(bar.name)}`)
+            .data(bar.points)
             .join('rect')
-            .attr('class', `bar-${sanitizeClass(series.name)}`)
-            .attr('x', d => x(d.month) + xSub(series.name))
-            .attr('width', xSub.bandwidth())
-            .attr('y', d => y(Math.max(0, d.value)))
-            .attr('height', d => Math.abs(y(d.value) - y(0)))
-            .attr('fill', series.color)
-            .on('mouseenter mousemove', (event, d) =>
-                showTooltip(event, `${series.name}: ${data.siScale
-                    ? formatSiValue(d.value, data.unit)
-                    : formatValue(d.value) + (data.unit ? ' ' + prettyUnit(data.unit) : '')}`))
+            .attr('class', `bar-${sanitizeClass(bar.name)}`)
+            .attr('x', d => x(d.month) + (grouped ? xSub(bar.name) : 0))
+            .attr('width', grouped ? xSub.bandwidth() : x.bandwidth())
+            .attr('y', d => y(Math.max(d.y0, d.y1)))
+            .attr('height', d => Math.abs(y(d.y1) - y(d.y0)))
+            .attr('fill', bar.color)
+            .on('mouseenter mousemove', (event, d) => showTooltip(event, d.tooltip))
             .on('mouseleave', hideTooltip);
     }
 
     container.appendChild(svg.node());
+}
+
+/**
+ * Turns the widget's series into drawable bar segments { month, y0, y1, tooltip } per mode:
+ *  - grouped:  one bar per series per month (a missing value draws as 0);
+ *  - stacked:  the series stacked in order, so each month's bar reaches the sum of its values;
+ *  - averaged: a single bar per month with the mean of the series that have a value.
+ */
+function buildBars(data, months, mode, formatValueText) {
+    if (mode === 'averaged') {
+        const points = [];
+        for (const month of months) {
+            const values = data.series
+                .map(s => s.points.find(p => p.month === month)?.value)
+                .filter(v => v !== null && v !== undefined);
+            if (values.length === 0) continue;
+            const mean = d3.mean(values);
+            points.push({ month, y0: 0, y1: mean, tooltip: `Average of ${values.length} bars: ${formatValueText(mean)}` });
+        }
+        return [{ name: 'Average', color: data.averageColor ?? '#3388ff', points }];
+    }
+
+    const running = new Map(months.map(m => [m, 0])); // per month: top of the stack so far
+    const totals = new Map();
+    if (mode === 'stacked') {
+        for (const s of data.series)
+            for (const p of s.points) totals.set(p.month, (totals.get(p.month) ?? 0) + (p.value ?? 0));
+    }
+
+    return data.series.map(s => ({
+        name: s.name,
+        color: s.color,
+        points: s.points.map(p => {
+            const value = p.value ?? 0;
+            const y0 = mode === 'stacked' ? running.get(p.month) : 0;
+            const y1 = y0 + value;
+            if (mode === 'stacked') running.set(p.month, y1);
+            const tooltip = mode === 'stacked'
+                ? `${s.name}: ${formatValueText(value)} (total: ${formatValueText(totals.get(p.month))})`
+                : `${s.name}: ${formatValueText(value)}`;
+            return { month: p.month, y0, y1, tooltip };
+        }),
+    }));
 }
 
 export function disposeChart(containerId) {

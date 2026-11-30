@@ -30,12 +30,13 @@ else
                 <button class="kpi-tab @(_activeTab == KpiTab.Other ? "kpi-tab--active" : "")" @onclick="@(() => SetTab(KpiTab.Other))">Other</button>
             </div>
 
-            @if (_activeTab != KpiTab.Ecology && _activeTab != KpiTab.Energy)
+            @if (HasCountrySelector)
             {
                 <div class="kpi-country-selector">
                     <label for="kpi-country-select">Country:</label>
                     <select id="kpi-country-select" value="@SelectedCountryIdString" @onchange="OnCountryChanged">
                         <option value="own">@OwnCountryName (you)</option>
+                        <option value="all">All countries</option>
                         @foreach (var country in GameState.Countries.Where(c => c.Id != OwnCountryId))
                         {
                             <option value="@country.Id">@country.Name</option>

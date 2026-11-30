@@ -17,7 +17,11 @@ public partial class KpiWidget : ComponentBase, IAsyncDisposable
 
     [Parameter, EditorRequired] public KpiCategoryState Category { get; set; } = null!;
     [Parameter, EditorRequired] public KpiWidgetInstance Instance { get; set; } = null!;
-    /// <summary>The country to resolve values for. Ignored (values are shown as-is) when the owning tab has no country selector.</summary>
+    /// <summary>
+    /// The country the tab is viewing: a country id, or 0 or less for "all countries" (and for tabs
+    /// without a country selector, i.e. Ecology). It narrows the series to that country's
+    /// (<see cref="KpiValueDefinition.AppliesToCountry"/>) and picks the per-country value slice.
+    /// </summary>
     [Parameter] public int ViewingCountryId { get; set; } = -1;
     [Parameter] public EventCallback<KpiWidgetInstance> OnRemove { get; set; }
     [Parameter] public EventCallback<KpiWidgetInstance> OnFavouriteToggle { get; set; }
@@ -31,7 +35,6 @@ public partial class KpiWidget : ComponentBase, IAsyncDisposable
 
     private IJSObjectReference? _module;
     private DotNetObjectReference<KpiWidget>? _dotNetRef;
-    private bool _optionsOpen;
     private bool _filterOpen;
     private ElementRect _filterAnchor = new(0, 0, 0);
 
@@ -51,7 +54,7 @@ public partial class KpiWidget : ComponentBase, IAsyncDisposable
     private int  _renderedValueCount = -1;
     private int? _renderedStartMonth;
     private int? _renderedEndMonth;
-    private bool _renderedStacked;
+    private string _renderedMode = string.Empty;
     private string _renderedHiddenKey = string.Empty;
 
     private string PositionStyle =>
@@ -61,16 +64,38 @@ public partial class KpiWidget : ComponentBase, IAsyncDisposable
     private static string SeriesName(KpiValueState value) =>
         value.Definition.ValueDisplayName ?? value.Definition.ValueName;
 
+    // Bar colours for the series of the viewed country (see KpiPalette); rebuilt whenever the parent re-renders.
+    private IReadOnlyDictionary<string, string> _colors = new Dictionary<string, string>();
+    private string ColorOf(KpiValueState value) =>
+        _colors.TryGetValue(value.Definition.ValueName, out var color) ? color : value.Definition.ValueColor;
+
+    protected override void OnParametersSet() => _colors = KpiPalette.Resolve(Category, CountryValues);
+
     private bool IsVisible(KpiValueState value) => !Instance.HiddenValueNames.Contains(value.Definition.ValueName);
-    private IEnumerable<KpiValueState> VisibleValues => Category.Values.Where(IsVisible);
+    /// <summary>The series that belong to the viewed country; the bar filter and combining work within these.</summary>
+    private IEnumerable<KpiValueState> CountryValues => Category.Values.Where(v => v.Definition.AppliesToCountry(ViewingCountryId));
+    private IEnumerable<KpiValueState> VisibleValues => CountryValues.Where(IsVisible);
     private string HiddenKey => string.Join('|', Instance.HiddenValueNames.Order());
+
+    // Additive categories stack their bars; non-additive ones (value type "Average") average them.
+    private string CombineLabel => Category.Definition.IsAverage ? "Averaged" : "Stacked";
+    private string CombineTitle => Category.Definition.IsAverage
+        ? "Show the average of the bars instead of each bar"
+        : "Stack the bars on top of each other";
+
+    /// <summary>How the chart draws the visible bars; a single series has nothing to combine.</summary>
+    private string ChartMode =>
+        !Instance.CombineBars || CountryValues.Count() <= 1 ? "grouped"
+        : Category.Definition.IsAverage ? "averaged"
+        : "stacked";
 
     private string FilterSummary
     {
         get
         {
-            var shown = Category.Values.Count(IsVisible);
-            return shown == Category.Values.Count ? "All bars" : shown == 0 ? "No bars" : $"{shown} of {Category.Values.Count} bars";
+            var available = CountryValues.ToList();
+            var shown = available.Count(IsVisible);
+            return shown == available.Count ? "All bars" : shown == 0 ? "No bars" : $"{shown} of {available.Count} bars";
         }
     }
 
@@ -102,10 +127,10 @@ public partial class KpiWidget : ComponentBase, IAsyncDisposable
         var dataChanged = !_hasRendered
             || _renderedCountryId != ViewingCountryId
             || _renderedMostRecentMonth != mostRecentMonth
-            || _renderedValueCount != Category.Values.Count
+            || _renderedValueCount != CountryValues.Count()
             || _renderedStartMonth != Instance.SelectedStartMonth
             || _renderedEndMonth != Instance.SelectedEndMonth
-            || _renderedStacked != Instance.Stacked
+            || _renderedMode != ChartMode
             || _renderedHiddenKey != HiddenKey;
         if (!dataChanged) return;
 
@@ -124,12 +149,13 @@ public partial class KpiWidget : ComponentBase, IAsyncDisposable
         var endMonth   = Instance.SelectedEndMonth   ?? maxMonth;
         if (endMonth < startMonth) endMonth = startMonth;
 
+        // Missing values are sent as null (not 0) so averaging can skip series without data.
         var series = VisibleValues.Select(v => new
         {
             name = SeriesName(v),
-            color = v.Definition.ValueColor,
+            color = ColorOf(v),
             points = Enumerable.Range(startMonth, endMonth - startMonth + 1)
-                .Select(m => new { month = m, label = GameSessionService.MonthToDate(m), value = v.GetValue(m, ViewingCountryId) ?? 0 })
+                .Select(m => new { month = m, label = GameSessionService.MonthToDate(m), value = v.GetValue(m, ViewingCountryId) })
                 .ToList(),
         }).ToList();
 
@@ -137,7 +163,8 @@ public partial class KpiWidget : ComponentBase, IAsyncDisposable
         {
             unit = Category.Definition.Unit,
             siScale = Category.Definition.UseSiUnitScaling,
-            stacked = Instance.Stacked,
+            mode = ChartMode,
+            averageColor = Category.Definition.CategoryColor,
             series,
         });
 
@@ -151,10 +178,10 @@ public partial class KpiWidget : ComponentBase, IAsyncDisposable
         _hasRendered = true;
         _renderedCountryId = ViewingCountryId;
         _renderedMostRecentMonth = Category.Values.Select(v => v.MostRecentMonth).DefaultIfEmpty(-1).Max();
-        _renderedValueCount = Category.Values.Count;
+        _renderedValueCount = CountryValues.Count();
         _renderedStartMonth = Instance.SelectedStartMonth;
         _renderedEndMonth = Instance.SelectedEndMonth;
-        _renderedStacked = Instance.Stacked;
+        _renderedMode = ChartMode;
         _renderedHiddenKey = HiddenKey;
     }
 
@@ -185,8 +212,6 @@ public partial class KpiWidget : ComponentBase, IAsyncDisposable
         await OnLayoutChanged.InvokeAsync(Instance);
     }
 
-    private void ToggleOptions() => _optionsOpen = !_optionsOpen;
-
     private async Task ToggleFilterAsync()
     {
         if (_filterOpen)
@@ -216,14 +241,14 @@ public partial class KpiWidget : ComponentBase, IAsyncDisposable
 
     private async Task HideAllSeriesAsync()
     {
-        foreach (var value in Category.Values)
+        foreach (var value in CountryValues)
             Instance.HiddenValueNames.Add(value.Definition.ValueName);
         await RenderAsync();
     }
 
-    private async Task OnStackedChangedAsync(ChangeEventArgs e)
+    private async Task OnCombineChangedAsync(ChangeEventArgs e)
     {
-        Instance.Stacked = e.Value is bool stacked && stacked;
+        Instance.CombineBars = e.Value is bool combine && combine;
         await RenderAsync();
     }
 

@@ -84,11 +84,12 @@ public sealed class GameUIStateService
     public List<KpiWidgetInstance> FavouriteWidgets  { get; } = new();
 
     /// <summary>
-    /// Shared per-tab country selector; null = viewer's own country. No Ecology equivalent
-    /// (global-only KPIs), and no Energy equivalent either — its one "Energy Output" category
-    /// already shows every country as its own series, so there is nothing to filter by.
+    /// Shared per-tab country selector: null = the viewer's own country (the default, as in the Unity
+    /// client), 0 = all countries, otherwise a specific country id. Ecology has none — its KPIs are
+    /// global-only, and we don't want to suggest that species belong to a country.
     /// </summary>
     public int? SelectedShippingCountryId   { get; set; }
+    public int? SelectedEnergyCountryId     { get; set; }
     public int? SelectedOtherCountryId      { get; set; }
     public int? SelectedFavouritesCountryId { get; set; }
 
@@ -249,6 +250,7 @@ public sealed class GameUIStateService
         EnergyWidgets.Clear();
         FavouriteWidgets.Clear();
         SelectedShippingCountryId   = null;
+        SelectedEnergyCountryId     = null;
         SelectedOtherCountryId      = null;
         SelectedFavouritesCountryId = null;
     }

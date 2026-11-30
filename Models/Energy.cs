@@ -1,6 +1,12 @@
 namespace MSPChallenge_Client_Browser.Models;
 
 /// <summary>
+/// The latest simulated output of one energy geometry (source, cable, transformer or socket), from
+/// the "energy" policy_updates output[]: what it currently delivers and what it could at most.
+/// </summary>
+public readonly record struct EnergyGeometryOutput(double Capacity, double MaxCapacity);
+
+/// <summary>
 /// One country's declared stake in an <see cref="EnergyGridDefinition"/>: the expected output
 /// (Watts) the plan predicted for it. Actual, simulated output arrives separately via the "CEL"
 /// simulation_updates stream (see GameSessionService.Energy.cs).
