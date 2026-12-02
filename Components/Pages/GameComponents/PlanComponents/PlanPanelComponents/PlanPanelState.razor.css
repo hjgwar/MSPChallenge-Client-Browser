@@ -133,3 +133,49 @@
 .plan-state-btn--confirm:hover:not(:disabled) {
     background: rgba(40, 167, 69, 0.4);
 }
+
+/* Cancel / Accept footer — same look as the plan-detail-panel edit footer */
+.plan-edit-footer {
+    display: flex;
+    gap: 0.5rem;
+    padding: 0.55rem 0.75rem;
+    flex-shrink: 0;
+}
+
+.plan-edit-footer-btn {
+    flex: 1;
+    padding: 0.4rem 0;
+    border-radius: 0.35rem;
+    font-family: inherit;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s;
+}
+
+.plan-edit-footer-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.plan-edit-footer-btn--cancel {
+    background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(255,255,255,0.18);
+    color: #dee2e6;
+}
+
+.plan-edit-footer-btn--cancel:hover:not(:disabled) {
+    background: rgba(255,255,255,0.13);
+    border-color: rgba(255,255,255,0.28);
+    color: #f8f9fa;
+}
+
+.plan-edit-footer-btn--accept {
+    background: rgba(40,167,69,0.2);
+    border: 1px solid rgba(40,167,69,0.35);
+    color: #69db7c;
+}
+
+.plan-edit-footer-btn--accept:hover:not(:disabled) {
+    background: rgba(40,167,69,0.35);
+    border-color: rgba(40,167,69,0.5);
+}

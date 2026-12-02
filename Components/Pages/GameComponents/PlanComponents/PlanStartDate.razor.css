@@ -1,0 +1,70 @@
+.plan-detail-info-row {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: #dee2e6;
+    line-height: 1.35;
+}
+
+.plan-detail-icon {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+    color: #adb5bd;
+}
+
+/* Year + Month dropdowns */
+.plan-edit-date-row {
+    display: flex;
+    gap: 0.35rem;
+    align-items: center;
+}
+
+.plan-edit-date-wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+}
+
+.plan-edit-select {
+    flex: 1;
+    box-sizing: border-box;
+    background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 0.3rem;
+    color: #f8f9fa;
+    padding: 0.28rem 0.4rem;
+    font-family: inherit;
+    outline: none;
+    cursor: pointer;
+    color-scheme: dark;
+    transition: border-color 0.12s;
+}
+
+.plan-edit-select option {
+    background: #2b2d31;
+    color: #f8f9fa;
+}
+
+.plan-edit-select:focus {
+    border-color: rgba(116,192,252,0.6);
+}
+
+.plan-edit-select:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.plan-edit-select--invalid {
+    border-color: rgba(255,100,100,0.55);
+}
+
+.plan-edit-date-hint {
+    display: block;
+    color: #868e96;
+    margin-top: 0.1rem;
+}
+
+.plan-edit-date-hint--error {
+    color: #ff8080;
+}

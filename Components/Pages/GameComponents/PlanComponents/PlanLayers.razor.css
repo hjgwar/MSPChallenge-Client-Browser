@@ -1,0 +1,93 @@
+.plan-detail-info-row,
+.plan-detail-item-row {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: #dee2e6;
+    line-height: 1.35;
+}
+
+.plan-detail-icon {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+    color: #adb5bd;
+}
+
+/* Selectable layer rows in edit mode */
+.plan-detail-item-row--selectable {
+    cursor: pointer;
+    border-radius: 0.3rem;
+    width: 100%;
+    text-align: left;
+    background: none;
+    border: 1px solid transparent;
+    font-family: inherit;
+    font-size: inherit;
+    color: inherit;
+    transition: background 0.12s, border-color 0.12s;
+}
+
+.plan-detail-item-row--selectable:hover {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+.plan-detail-item-row--active {
+    background: rgba(253, 126, 20, 0.15) !important;
+    border-color: rgba(253, 126, 20, 0.45) !important;
+}
+
+/* Scrollable list of selected layer names — keeps the section from growing unbounded */
+.plan-detail-layers-list {
+    max-height: 4rem;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.28rem;
+    pointer-events: auto;
+}
+
+/* Row anchoring the picker panel's toggle button */
+.plan-detail-layers-row {
+    position: relative;
+    overflow: visible;
+}
+
+/* Picker/geometry-tool panel (rendered by nested components) anchored to this
+   row, growing upward instead of the default downward placement */
+.plan-detail-layers-row ::deep .plan-message-panel {
+    top: auto;
+    bottom: 0;
+}
+
+.plan-detail-layers-row ::deep .plan-message-panel::after {
+    top: auto;
+    bottom: 0.8rem;
+}
+
+.plan-edit-add-btn {
+    display: block;
+    width: 100%;
+    margin-top: 0.3rem;
+    padding: 0.3rem 0.5rem;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 0.3rem;
+    color: #ced4da;
+    font-family: inherit;
+    text-align: center;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s;
+}
+
+.plan-edit-add-btn:hover:not(:disabled) {
+    background: rgba(255,255,255,0.1);
+    border-color: rgba(255,255,255,0.25);
+    color: #f8f9fa;
+}
+
+.plan-edit-add-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
