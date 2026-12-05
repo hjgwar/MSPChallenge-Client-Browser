@@ -118,7 +118,10 @@ public partial class Game : IAsyncDisposable
             return;
 
         // Capture cold-start status before async work so warm returns can skip map refit.
-        var isColdStart = _isLoading;
+        // GameSessionService.IsGameDataLoaded is circuit-scoped and survives navigation away
+        // from /game, unlike _isLoading (an instance field on this freshly-created component),
+        // so it's the only reliable signal for "has this circuit already loaded game data".
+        var isColdStart = !GameSessionService.IsGameDataLoaded;
 
         // Wait for MapViewPort to import map.js in its own OnAfterRenderAsync.
         await Map.WhenReady;
