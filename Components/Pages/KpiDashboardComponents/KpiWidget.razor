@@ -1,4 +1,5 @@
 @using MSPChallenge_Client_Browser.Models
+@inherits PlanMarkerWidgetBase
 <div id="@_widgetId" class="panel kpi-widget" style="@PositionStyle">
     <div class="panel-title kpi-widget-title">
         <span class="kpi-widget-title-text">@(Category.Definition.CategoryDisplayName ?? Category.Definition.CategoryName)</span>
@@ -57,17 +58,5 @@
         }
     </div>
 }
-@if (_planMarkerPopupOpen)
-{
-    <div class="kpi-plan-marker-backdrop" @onclick="ClosePlanMarkerPopup"></div>
-    <div class="kpi-plan-marker-popup" style="@PlanMarkerPopupStyle">
-        <div class="kpi-plan-marker-popup-hdr">Plans implemented this month</div>
-        @foreach (var (planId, name, color) in _planMarkerPlans)
-        {
-            <button type="button" class="kpi-plan-marker-item" @onclick="@(() => SelectPlanFromMarker(planId))">
-                <span class="user-dot" style="background:@color"></span>
-                <span>@name</span>
-            </button>
-        }
-    </div>
-}
+<PlanMarkerPopup IsOpen="PlanMarkerPopupOpen" Plans="PlanMarkerPlans" Style="@PlanMarkerPopupStyle"
+                 OnClose="ClosePlanMarkerPopup" OnSelect="SelectPlanFromMarker" />

@@ -76,6 +76,17 @@ public sealed partial class GameSessionService
             }
         }
 
+        // Synthetic, client-only entry: a timeline of implemented plans rather than a numeric
+        // value series (see PlanTimelineWidget). "PLANS" is a sentinel OwningSimulationType —
+        // not a real simulation_type reported by the server — so it can never collide with MEL/
+        // SEL/CEL or anything else parsed above.
+        otherCategories.Add(new KpiCategoryState(
+            new KpiCategoryDefinition(
+                CategoryName: "plans_timeline",
+                CategoryDisplayName: "Plans Implemented",
+                IsPlanTimeline: true),
+            "PLANS"));
+
         OtherKpiCategories = otherCategories;
     }
 

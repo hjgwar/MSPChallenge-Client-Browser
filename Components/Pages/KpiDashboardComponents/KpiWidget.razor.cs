@@ -10,12 +10,9 @@ namespace MSPChallenge_Client_Browser.Components.Pages.KpiDashboardComponents;
 /// Generic KPI dashboard widget: one instance per <see cref="KpiCategoryState"/>, rendering all of its
 /// values as a D3 bar chart with a time-range slider. Used identically on every dashboard tab.
 /// </summary>
-public partial class KpiWidget : ComponentBase, IAsyncDisposable
+public partial class KpiWidget : IAsyncDisposable
 {
     [Inject] private IJSRuntime JS { get; set; } = null!;
-    [Inject] private GameSessionService GameSessionService { get; set; } = null!;
-    [Inject] private GameUIStateService GameUIStateService { get; set; } = null!;
-    [Inject] private NavigationManager NavigationManager { get; set; } = null!;
 
     [Parameter, EditorRequired] public KpiCategoryState Category { get; set; } = null!;
     [Parameter, EditorRequired] public KpiWidgetInstance Instance { get; set; } = null!;
@@ -42,20 +39,6 @@ public partial class KpiWidget : ComponentBase, IAsyncDisposable
 
     /// <summary>Viewport position of the filter button, used to place the (viewport-fixed) filter list.</summary>
     private sealed record ElementRect(double Left, double Bottom, double ViewportWidth);
-
-    // ── Plan-implementation marker popup (chart) ───────────────────────────────
-    // Shown when the player clicks a chart marker covering more than one plan implemented the
-    // same month; a single-plan marker navigates straight to the Game page instead (see
-    // OnPlanMarkersClicked). Positioned at the raw click point rather than via getElementRect,
-    // since the marker is a dynamically-drawn SVG shape with no stable element id to look up.
-    private bool _planMarkerPopupOpen;
-    private List<(int PlanId, string Name, string Color)> _planMarkerPlans = [];
-    private double _planMarkerLeft;
-    private double _planMarkerTop;
-
-    private string PlanMarkerPopupStyle => FormattableString.Invariant(
-        $"left:{_planMarkerLeft}px; top:{_planMarkerTop}px;");
-
 
     // Tracks what was last actually drawn, so OnParametersSetAsync (which fires on every
     // parent re-render, e.g. every WS tick) only redraws the chart when something that
@@ -146,7 +129,7 @@ public partial class KpiWidget : ComponentBase, IAsyncDisposable
         // Excludes StartDate == -1 (Admin-seeded starting plans, implemented before the session
         // even begins — not something the player should be drawn to) from the change-detection
         // signal too, so it matches exactly what RenderAsync actually draws.
-        var implementedPlanCount = GameSessionService.Plans.Count(p => p.State == PlanState.IMPLEMENTED && p.StartDate != -1);
+        var implementedPlanCount = GameSessionService.ImplementedPlans.Count(p => p.StartDate != -1);
         var dataChanged = !_hasRendered
             || _renderedCountryId != ViewingCountryId
             || _renderedMostRecentMonth != mostRecentMonth
@@ -191,9 +174,8 @@ public partial class KpiWidget : ComponentBase, IAsyncDisposable
         // slider-based first attempt at this feature). StartDate == -1 marks the Admin-seeded
         // starting plans that already exist before the session begins; players shouldn't be
         // drawn to those, so they never get a marker.
-        var planMarkers = GameSessionService.Plans
-            .Where(p => p.State == PlanState.IMPLEMENTED && p.StartDate != -1
-                        && p.StartDate >= startMonth && p.StartDate <= endMonth)
+        var planMarkers = GameSessionService.ImplementedPlans
+            .Where(p => p.StartDate != -1 && p.StartDate >= startMonth && p.StartDate <= endMonth)
             .Select(p => new
             {
                 month = p.StartDate,
@@ -229,46 +211,7 @@ public partial class KpiWidget : ComponentBase, IAsyncDisposable
         _renderedEndMonth = Instance.SelectedEndMonth;
         _renderedMode = ChartMode;
         _renderedHiddenKey = HiddenKey;
-        _renderedImplementedPlanCount = GameSessionService.Plans.Count(p => p.State == PlanState.IMPLEMENTED && p.StartDate != -1);
-    }
-
-    /// <summary>
-    /// Called from JS when the player clicks a plan-implementation marker on the chart. A single
-    /// plan navigates straight to the Game page; several plans sharing the same month show a small
-    /// pick list first (see the "kpi-plan-marker-popup" markup).
-    /// </summary>
-    [JSInvokable]
-    public void OnPlanMarkersClicked(int[] planIds, double clientX, double clientY, double viewportWidth)
-    {
-        if (planIds.Length == 1)
-        {
-            SelectPlanFromMarker(planIds[0]);
-            return;
-        }
-
-        _planMarkerPlans = GameSessionService.Plans
-            .Where(p => planIds.Contains(p.PlanId))
-            .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(p => (p.PlanId, p.Name, GameSessionService.GetPlanCountryColor(p.Country)))
-            .ToList();
-        if (_planMarkerPlans.Count == 0) return;
-
-        const double popupWidth = 220;
-        _planMarkerLeft = Math.Max(8, Math.Min(clientX, viewportWidth - popupWidth - 8));
-        _planMarkerTop = clientY + 8;
-        _planMarkerPopupOpen = true;
-        StateHasChanged();
-    }
-
-    private void ClosePlanMarkerPopup() => _planMarkerPopupOpen = false;
-
-    /// <summary>Selects the plan on the Game page's Active Plan panel, then navigates there.</summary>
-    private void SelectPlanFromMarker(int planId)
-    {
-        _planMarkerPopupOpen = false;
-        GameUIStateService.SelectedPlanId = planId;
-        GameUIStateService.EditMode = false;
-        NavigationManager.NavigateTo("/game");
+        _renderedImplementedPlanCount = GameSessionService.ImplementedPlans.Count(p => p.StartDate != -1);
     }
 
     /// <summary>Called from JS when the player drags the range-slider handles.</summary>

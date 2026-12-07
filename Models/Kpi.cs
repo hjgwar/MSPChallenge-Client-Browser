@@ -27,6 +27,12 @@ public sealed record KpiValueDefinition(
 /// (k/M/G) instead of showing the raw number. Used for the Energy categories (raw Watts), left
 /// false (default) for every catalog-driven category so their existing display is unaffected.
 /// </param>
+/// <param name="IsPlanTimeline">
+/// True only for the single synthetic "Plans Implemented" category (see
+/// GameSessionService.Kpi.cs). It carries no value series of its own — KpiDashboard.razor renders
+/// <c>PlanTimelineWidget</c> instead of the usual bar-chart <c>KpiWidget</c> for it, so this exists
+/// purely as a dashboard-rendering switch, not a data property.
+/// </param>
 public sealed record KpiCategoryDefinition(
     string CategoryName,
     string? CategoryDisplayName = null,
@@ -34,7 +40,8 @@ public sealed record KpiCategoryDefinition(
     string CategoryValueType = "Sum",
     string? Unit = null,
     IReadOnlyList<KpiValueDefinition>? ValueDefinitions = null,
-    bool UseSiUnitScaling = false)
+    bool UseSiUnitScaling = false,
+    bool IsPlanTimeline = false)
 {
     public IReadOnlyList<KpiValueDefinition> ValueDefinitions { get; init; } = ValueDefinitions ?? [];
 

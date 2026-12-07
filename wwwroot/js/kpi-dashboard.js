@@ -50,6 +50,69 @@ function showTooltip(event, content, isHtml) {
 function hideTooltip() {
     if (_tooltipEl) _tooltipEl.style.display = 'none';
 }
+
+// ── Plan-implementation map-pin markers ───────────────────────────────────────
+// Shared by renderChart (one pin per month, above the bars) and renderPlanTimeline (one pin per
+// row per month). A pin's apex always points down at (cx, apexY); its head/hole extend upward
+// from there, so the same geometry works whether apexY sits in a chart's top margin or on a
+// timeline row's baseline.
+
+const NEUTRAL_PIN_COLOR = '#adb5bd'; // several plans/teams sharing one pin; matches --ui-text-muted
+
+/** Groups marker objects by keyFn(marker), preserving each group's own items for later (e.g. a shared tooltip/click list). */
+function groupPlanMarkers(markers, keyFn) {
+    const map = new Map();
+    for (const marker of markers) {
+        const key = keyFn(marker);
+        if (!map.has(key)) map.set(key, []);
+        map.get(key).push(marker);
+    }
+    return map;
+}
+
+/** One row per plan: a team-coloured dot (matching .user-dot elsewhere in the app) + name + "(month label)". */
+function planTooltipHtml(plans) {
+    return plans.map(p =>
+        `<div class="kpi-plan-marker-tooltip-row"><span class="user-dot" style="background:${p.color}"></span>${escapeHtml(p.name)} (${p.monthLabel})</div>`
+    ).join('');
+}
+
+/**
+ * Appends one map-pin icon (a <g class="kpi-plan-marker"> containing a tip triangle, head circle
+ * and a punched-out "hole" circle) to `parent`, apex pointing down at (cx, apexY). `plans` is the
+ * group of implemented plans this pin represents — colour follows the usual single-team-vs-several rule.
+ */
+function appendPlanPin(parent, cx, apexY, plans, dotNetRef) {
+    const headR = 5, holeR = 2, tipLen = 9;
+    const headCy = apexY - tipLen;
+    const color = plans.length === 1 ? plans[0].color : NEUTRAL_PIN_COLOR;
+
+    const pin = parent.append('g')
+        .attr('class', 'kpi-plan-marker')
+        .on('mouseenter mousemove', event => showTooltip(event, planTooltipHtml(plans), true))
+        .on('mouseleave', hideTooltip)
+        .on('click', event => {
+            event.stopPropagation();
+            hideTooltip();
+            dotNetRef.invokeMethodAsync('OnPlanMarkersClicked',
+                plans.map(p => p.planId), event.clientX, event.clientY, window.innerWidth);
+        });
+
+    // Tip merges into the head's lower half (same fill, no visible seam), then the head, then a
+    // translucent "hole" tinted like the widget's own glass panel, for the classic map-pin look.
+    pin.append('path')
+        .attr('d', `M ${cx - headR * 0.9} ${headCy} L ${cx} ${apexY} L ${cx + headR * 0.9} ${headCy} Z`)
+        .attr('fill', color);
+    pin.append('circle')
+        .attr('cx', cx).attr('cy', headCy).attr('r', headR)
+        .attr('fill', color).attr('stroke', 'rgba(255,255,255,0.35)').attr('stroke-width', 1);
+    pin.append('circle')
+        .attr('cx', cx).attr('cy', headCy).attr('r', holeR)
+        .attr('fill', 'rgba(33, 37, 41, 0.65)'); // matches --glass-bg
+
+    return pin;
+}
+
 // ── Chart ────────────────────────────────────────────────────────────────────
 
 /**
@@ -174,51 +237,16 @@ function renderChart(container, data, dotNetRef) {
     // g-local y, which still maps to a positive, visible SVG y since margin.top is larger than the
     // pin height). This ties marker density to whatever range the player has zoomed the chart to —
     // the same scale bars already use — rather than the whole session timeline. Several plans
-    // sharing a month still draw as a single pin (not one per plan) to avoid clutter; the pin is
-    // coloured by that plan's team when there's exactly one, or a neutral grey when there are
-    // several (the tooltip and click list below always break out each plan with its own team dot).
+    // sharing a month still draw as a single pin (not one per plan) to avoid clutter.
     if (data.planMarkers?.length) {
-        const NEUTRAL_PIN_COLOR = '#adb5bd'; // matches --ui-text-muted
-        const headR = 5, holeR = 2, tipLen = 9, apexY = -2; // apex sits just above the plot area
-        const headCy = apexY - tipLen;
-
-        const markersByMonth = new Map();
-        for (const marker of data.planMarkers) {
-            if (!markersByMonth.has(marker.month)) markersByMonth.set(marker.month, []);
-            markersByMonth.get(marker.month).push(marker);
-        }
-        const planRowHtml = p =>
-            `<div class="kpi-plan-marker-tooltip-row"><span class="user-dot" style="background:${p.color}"></span>${escapeHtml(p.name)} (${p.monthLabel})</div>`;
-        const markerTooltipHtml = plans => plans.map(planRowHtml).join('');
-
+        const apexY = -2; // apex sits just above the plot area
+        const markersByMonth = groupPlanMarkers(data.planMarkers, m => m.month);
         const markerG = g.append('g').attr('class', 'kpi-plan-markers');
-        for (const [month, plans] of markersByMonth) {
+        for (const plans of markersByMonth.values()) {
+            const month = plans[0].month;
             if (!months.includes(month)) continue; // outside the band scale's domain (shouldn't happen; defensive)
             const cx = x(month) + x.bandwidth() / 2;
-            const color = plans.length === 1 ? plans[0].color : NEUTRAL_PIN_COLOR;
-
-            const pin = markerG.append('g')
-                .attr('class', 'kpi-plan-marker')
-                .on('mouseenter mousemove', event => showTooltip(event, markerTooltipHtml(plans), true))
-                .on('mouseleave', hideTooltip)
-                .on('click', event => {
-                    event.stopPropagation();
-                    hideTooltip();
-                    dotNetRef.invokeMethodAsync('OnPlanMarkersClicked',
-                        plans.map(p => p.planId), event.clientX, event.clientY, window.innerWidth);
-                });
-
-            // Tip (merges into the head's lower half — same fill, no visible seam) then head, then
-            // a translucent "hole" tinted like the widget's own glass panel, for the classic map-pin look.
-            pin.append('path')
-                .attr('d', `M ${cx - headR * 0.9} ${headCy} L ${cx} ${apexY} L ${cx + headR * 0.9} ${headCy} Z`)
-                .attr('fill', color);
-            pin.append('circle')
-                .attr('cx', cx).attr('cy', headCy).attr('r', headR)
-                .attr('fill', color).attr('stroke', 'rgba(255,255,255,0.35)').attr('stroke-width', 1);
-            pin.append('circle')
-                .attr('cx', cx).attr('cy', headCy).attr('r', holeR)
-                .attr('fill', 'rgba(33, 37, 41, 0.65)'); // matches --glass-bg
+            appendPlanPin(markerG, cx, apexY, plans, dotNetRef);
         }
     }
 
@@ -267,6 +295,110 @@ function buildBars(data, months, mode, formatValueText) {
             return { month: p.month, y0, y1, tooltip };
         }),
     }));
+}
+
+// ── Plan implementation timeline ──────────────────────────────────────────────
+
+/**
+ * Renders a "plan implementation timeline": one horizontal row per country/team (plus the Admin
+ * and Region Manager pseudo-teams), with a map-pin marker (shared with renderChart's own markers)
+ * at each month that team implemented a plan. The currently-viewed country's row is highlighted.
+ * Uses a continuous time scale with year gridlines (unlike the bar chart, there's no per-month
+ * banded data to align against here) bound to the slider's own currently-displayed range, so
+ * marker density follows the player's zoom level rather than the whole session timeline.
+ * @param {string} containerId
+ * @param {string} payloadJson - JSON: { startMonth, endMonth, yearTicks: [{month, label}], rows: [{countryId, color, highlighted}], plans: [{countryId, month, planId, name, color, monthLabel}] }
+ * @param dotNetRef - invoked as OnPlanMarkersClicked(planIds, clientX, clientY, viewportWidth) when a marker is clicked.
+ */
+export function renderPlanTimeline(containerId, payloadJson, dotNetRef) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    disposeChart(containerId); // reuses the bar chart's own per-container cleanup/token bookkeeping
+    container.innerHTML = '';
+
+    const data = JSON.parse(payloadJson);
+    if (!data?.rows?.length) {
+        container.innerHTML = '<div class="kpi-widget-empty">No teams in this session</div>';
+        return;
+    }
+
+    const token = (_chartTokens.get(containerId) || 0) + 1;
+    _chartTokens.set(containerId, token);
+
+    requestAnimationFrame(() => {
+        if (_chartTokens.get(containerId) !== token) return;
+        drawPlanTimeline(container, data, dotNetRef);
+    });
+    const observer = new ResizeObserver(() => {
+        requestAnimationFrame(() => {
+            if (_chartTokens.get(containerId) !== token) return;
+            drawPlanTimeline(container, data, dotNetRef);
+        });
+    });
+    observer.observe(container);
+    _charts.set(containerId, () => { observer.disconnect(); container.innerHTML = ''; });
+}
+
+function drawPlanTimeline(container, data, dotNetRef) {
+    container.innerHTML = '';
+    hideTooltip();
+    const W = container.clientWidth  || 300;
+    const H = container.clientHeight || 180;
+    const margin = { top: 20, right: 8, bottom: 6, left: 8 };
+    const innerW = Math.max(10, W - margin.left - margin.right);
+    const innerH = Math.max(10, H - margin.top - margin.bottom);
+
+    const domainMax = data.endMonth > data.startMonth ? data.endMonth : data.startMonth + 1;
+    const x = d3.scaleLinear().domain([data.startMonth, domainMax]).range([0, innerW]).clamp(true);
+    const rowH = innerH / data.rows.length;
+
+    const svg = d3.create('svg').attr('width', W).attr('height', H);
+    const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+
+    // Year gridlines + labels along the top, thinned to fit the available width (same tick-budget
+    // approach as the bar chart's own x-axis).
+    const tickLabelWidth = 50;
+    const maxTicks = Math.max(1, Math.floor(innerW / tickLabelWidth));
+    const tickStep = Math.ceil((data.yearTicks?.length || 1) / maxTicks);
+    const shownTicks = (data.yearTicks || []).filter((_, i) => i % tickStep === 0);
+    for (const tick of shownTicks) {
+        const tx = x(tick.month);
+        g.append('line')
+            .attr('class', 'kpi-plan-timeline-gridline')
+            .attr('x1', tx).attr('x2', tx).attr('y1', 0).attr('y2', innerH);
+        g.append('text')
+            .attr('class', 'kpi-plan-timeline-year-label')
+            .attr('x', tx).attr('y', -6)
+            .text(tick.label);
+    }
+
+    // Row highlight (selected country) + a subtle baseline each pin's apex sits on.
+    data.rows.forEach((row, i) => {
+        const rowTop = i * rowH;
+        if (row.highlighted) {
+            g.append('rect')
+                .attr('class', 'kpi-plan-timeline-row-highlight')
+                .attr('x', 0).attr('y', rowTop).attr('width', innerW).attr('height', rowH);
+        }
+        g.append('line')
+            .attr('class', 'kpi-plan-timeline-row-baseline')
+            .attr('x1', 0).attr('x2', innerW)
+            .attr('y1', rowTop + rowH - 4).attr('y2', rowTop + rowH - 4);
+    });
+
+    // One pin per (country, month) — several plans by the same team the same month still share one pin.
+    const rowIndexByCountry = new Map(data.rows.map((r, i) => [r.countryId, i]));
+    const groups = groupPlanMarkers(data.plans, p => `${p.countryId}:${p.month}`);
+    const markerG = g.append('g').attr('class', 'kpi-plan-markers');
+    for (const plans of groups.values()) {
+        const rowIndex = rowIndexByCountry.get(plans[0].countryId);
+        if (rowIndex === undefined) continue; // defensive: plan's country isn't a known row
+        const cx = x(plans[0].month);
+        const apexY = rowIndex * rowH + rowH - 4;
+        appendPlanPin(markerG, cx, apexY, plans, dotNetRef);
+    }
+
+    container.appendChild(svg.node());
 }
 
 export function disposeChart(containerId) {

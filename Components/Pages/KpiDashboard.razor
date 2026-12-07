@@ -71,13 +71,26 @@ else
                     var category = FindCategory(instance.CategoryKey);
                     if (category is not null)
                     {
-                        <KpiWidget @key="instance"
-                                Category="category"
-                                Instance="instance"
-                                ViewingCountryId="ViewingCountryId"
-                                OnRemove="RemoveWidget"
-                                OnLayoutChanged="ResolveOverlaps"
-                                OnFavouriteToggle="ToggleFavourite" />
+                        if (category.Definition.IsPlanTimeline)
+                        {
+                            <PlanTimelineWidget @key="instance"
+                                    Category="category"
+                                    Instance="instance"
+                                    ViewingCountryId="ViewingCountryId"
+                                    OnRemove="RemoveWidget"
+                                    OnLayoutChanged="ResolveOverlaps"
+                                    OnFavouriteToggle="ToggleFavourite" />
+                        }
+                        else
+                        {
+                            <KpiWidget @key="instance"
+                                    Category="category"
+                                    Instance="instance"
+                                    ViewingCountryId="ViewingCountryId"
+                                    OnRemove="RemoveWidget"
+                                    OnLayoutChanged="ResolveOverlaps"
+                                    OnFavouriteToggle="ToggleFavourite" />
+                        }
                     }
                 }
             </div>

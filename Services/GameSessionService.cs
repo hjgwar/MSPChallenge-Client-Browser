@@ -78,6 +78,16 @@ public sealed partial class GameSessionService : IAsyncDisposable
     private readonly Dictionary<int, List<PlanMessage>> _planMessagesByPlanId = new();
     private int _nextPlanMessageSequence = 1;
 
+    /// <summary>
+    /// Implemented plans ordered chronologically by <see cref="Plan.StartDate"/>. Intentionally
+    /// includes Admin-seeded starting plans (<c>StartDate == -1</c>) — unlike the plan-marker UI
+    /// (which excludes them, since players shouldn't be drawn to events they didn't cause), any
+    /// future metric that aggregates plan geometry (e.g. total cable length) must count them as
+    /// real baseline infrastructure already present at session start.
+    /// </summary>
+    public IEnumerable<Plan> ImplementedPlans =>
+        _plans.Where(p => p.State == PlanState.IMPLEMENTED).OrderBy(p => p.StartDate).ThenBy(p => p.PlanId);
+
     public IReadOnlyList<PlanMessage> GetPlanMessages(int planId) =>
         _planMessagesByPlanId.TryGetValue(planId, out var messages)
             ? messages
