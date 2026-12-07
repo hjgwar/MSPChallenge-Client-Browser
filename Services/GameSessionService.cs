@@ -420,6 +420,18 @@ public sealed partial class GameSessionService : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Resolves the colour representing a plan's owning country/team. Country ids 1 and 2 are the
+    /// special Admin and Region Manager "teams" (not real countries), always shown in hot pink
+    /// regardless of any Country entry — same convention used by the Plans list's row indicator
+    /// and lock icon. Any other id resolves to that country's own colour, falling back to a
+    /// neutral grey if unknown.
+    /// </summary>
+    public string GetPlanCountryColor(int countryId) =>
+        countryId is 1 or 2
+            ? "#ff69b4"
+            : Countries.FirstOrDefault(c => c.Id == countryId)?.Color ?? "#6c757d";
+
     public int TotalMonths => GameEndMonth > 0 ? GameEndMonth : GameEndYear > 0 ? (GameEndYear - GameStartYear) * 12 : 0;
 
     // ── Reset (navigate home) ──────────────────────────────────────────────────

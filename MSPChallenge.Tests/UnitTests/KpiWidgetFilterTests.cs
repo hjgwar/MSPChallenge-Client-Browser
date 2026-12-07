@@ -29,7 +29,9 @@ public class KpiWidgetFilterTests : TestContext
             new StubHttpClientFactory(),
             new ConfigurationManager(),
             new UserSessionService { GameServerAddress = "http://localhost" });
-        Services.AddSingleton(new GameSessionService(apiClient, new WebSocketService(), new GameUIStateService(null!, null!)));
+        var uiState = new GameUIStateService(null!, null!);
+        Services.AddSingleton(uiState);
+        Services.AddSingleton(new GameSessionService(apiClient, new WebSocketService(), uiState));
 
         _module = JSInterop.SetupModule("/js/kpi-dashboard.js");
         _module.Mode = JSRuntimeMode.Loose;

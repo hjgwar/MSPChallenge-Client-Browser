@@ -57,3 +57,17 @@
         }
     </div>
 }
+@if (_planMarkerPopupOpen)
+{
+    <div class="kpi-plan-marker-backdrop" @onclick="ClosePlanMarkerPopup"></div>
+    <div class="kpi-plan-marker-popup" style="@PlanMarkerPopupStyle">
+        <div class="kpi-plan-marker-popup-hdr">Plans implemented this month</div>
+        @foreach (var (planId, name, color) in _planMarkerPlans)
+        {
+            <button type="button" class="kpi-plan-marker-item" @onclick="@(() => SelectPlanFromMarker(planId))">
+                <span class="user-dot" style="background:@color"></span>
+                <span>@name</span>
+            </button>
+        }
+    </div>
+}

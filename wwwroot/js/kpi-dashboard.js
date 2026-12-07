@@ -25,13 +25,19 @@ function prettyUnit(unit) {
     return unit ? unit.replace(/(\w)2\b/g, '$1\u00B2') : ''; // km2 -> km²
 }
 
-function showTooltip(event, text) {
+function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+/** @param {boolean} [isHtml] - true to set innerHTML (caller must escape any untrusted text itself); default sets plain textContent. */
+function showTooltip(event, content, isHtml) {
     if (!_tooltipEl?.isConnected) {
         _tooltipEl = document.createElement('div');
         _tooltipEl.className = 'kpi-chart-tooltip';
         document.body.appendChild(_tooltipEl);
     }
-    _tooltipEl.textContent = text;
+    if (isHtml) _tooltipEl.innerHTML = content;
+    else _tooltipEl.textContent = content;
     _tooltipEl.style.display = 'block';
 
     const gap = 14;
@@ -47,11 +53,13 @@ function hideTooltip() {
 // ── Chart ────────────────────────────────────────────────────────────────────
 
 /**
- * Renders a grouped, stacked or averaged bar chart for one KPI widget.
+ * Renders a grouped, stacked or averaged bar chart for one KPI widget, plus (if any) small
+ * plan-implementation markers above it, bound to the same per-month band scale as the bars.
  * @param {string} containerId
- * @param {string} seriesDataJson - JSON: { unit, siScale, mode: 'grouped'|'stacked'|'averaged', averageColor, series: [{ name, color, points: [{ month, label, value|null }] }] }
+ * @param {string} seriesDataJson - JSON: { unit, siScale, mode: 'grouped'|'stacked'|'averaged', averageColor, series: [{ name, color, points: [{ month, label, value|null }] }], planMarkers: [{ month, planId, name, color, monthLabel }] }
+ * @param dotNetRef - invoked as OnPlanMarkersClicked(planIds, clientX, clientY, viewportWidth) when a marker is clicked.
  */
-export function renderWidget(containerId, seriesDataJson) {
+export function renderWidget(containerId, seriesDataJson, dotNetRef) {
     const container = document.getElementById(containerId);
     if (!container) return;
     disposeChart(containerId);
@@ -72,20 +80,20 @@ export function renderWidget(containerId, seriesDataJson) {
     // Allow one animation frame so the container is fully laid out before measuring.
     requestAnimationFrame(() => {
         if (_chartTokens.get(containerId) !== token) return;
-        renderChart(container, data);
+        renderChart(container, data, dotNetRef);
     });
     // Redraws on any size change of the container (widget resize/snap as well as window resize).
     const observer = new ResizeObserver(() => {
         requestAnimationFrame(() => {
             if (_chartTokens.get(containerId) !== token) return;
-            renderChart(container, data);
+            renderChart(container, data, dotNetRef);
         });
     });
     observer.observe(container);
     _charts.set(containerId, () => { observer.disconnect(); container.innerHTML = ''; });
 }
 
-function renderChart(container, data) {
+function renderChart(container, data, dotNetRef) {
     container.innerHTML = ''; // defensive: never stack multiple SVGs in the same container
     hideTooltip(); // the hovered bar may be about to be replaced, which fires no mouseleave
     const W = container.clientWidth  || 300;
@@ -93,6 +101,7 @@ function renderChart(container, data) {
     const margin = { top: 28, right: 8, bottom: 22, left: 42 };
     const innerW = Math.max(10, W - margin.left - margin.right);
     const innerH = Math.max(10, H - margin.top - margin.bottom);
+
 
     const months = Array.from(new Set(data.series.flatMap(s => s.points.map(p => p.month)))).sort((a, b) => a - b);
     if (months.length === 0) return;
@@ -160,8 +169,62 @@ function renderChart(container, data) {
             .on('mouseleave', hideTooltip);
     }
 
+    // Plan-implementation markers: one map-pin icon per month that has implemented plans, bound to
+    // the same per-month band scale as the bars above, drawn in the unused top margin (negative
+    // g-local y, which still maps to a positive, visible SVG y since margin.top is larger than the
+    // pin height). This ties marker density to whatever range the player has zoomed the chart to —
+    // the same scale bars already use — rather than the whole session timeline. Several plans
+    // sharing a month still draw as a single pin (not one per plan) to avoid clutter; the pin is
+    // coloured by that plan's team when there's exactly one, or a neutral grey when there are
+    // several (the tooltip and click list below always break out each plan with its own team dot).
+    if (data.planMarkers?.length) {
+        const NEUTRAL_PIN_COLOR = '#adb5bd'; // matches --ui-text-muted
+        const headR = 5, holeR = 2, tipLen = 9, apexY = -2; // apex sits just above the plot area
+        const headCy = apexY - tipLen;
+
+        const markersByMonth = new Map();
+        for (const marker of data.planMarkers) {
+            if (!markersByMonth.has(marker.month)) markersByMonth.set(marker.month, []);
+            markersByMonth.get(marker.month).push(marker);
+        }
+        const planRowHtml = p =>
+            `<div class="kpi-plan-marker-tooltip-row"><span class="user-dot" style="background:${p.color}"></span>${escapeHtml(p.name)} (${p.monthLabel})</div>`;
+        const markerTooltipHtml = plans => plans.map(planRowHtml).join('');
+
+        const markerG = g.append('g').attr('class', 'kpi-plan-markers');
+        for (const [month, plans] of markersByMonth) {
+            if (!months.includes(month)) continue; // outside the band scale's domain (shouldn't happen; defensive)
+            const cx = x(month) + x.bandwidth() / 2;
+            const color = plans.length === 1 ? plans[0].color : NEUTRAL_PIN_COLOR;
+
+            const pin = markerG.append('g')
+                .attr('class', 'kpi-plan-marker')
+                .on('mouseenter mousemove', event => showTooltip(event, markerTooltipHtml(plans), true))
+                .on('mouseleave', hideTooltip)
+                .on('click', event => {
+                    event.stopPropagation();
+                    hideTooltip();
+                    dotNetRef.invokeMethodAsync('OnPlanMarkersClicked',
+                        plans.map(p => p.planId), event.clientX, event.clientY, window.innerWidth);
+                });
+
+            // Tip (merges into the head's lower half — same fill, no visible seam) then head, then
+            // a translucent "hole" tinted like the widget's own glass panel, for the classic map-pin look.
+            pin.append('path')
+                .attr('d', `M ${cx - headR * 0.9} ${headCy} L ${cx} ${apexY} L ${cx + headR * 0.9} ${headCy} Z`)
+                .attr('fill', color);
+            pin.append('circle')
+                .attr('cx', cx).attr('cy', headCy).attr('r', headR)
+                .attr('fill', color).attr('stroke', 'rgba(255,255,255,0.35)').attr('stroke-width', 1);
+            pin.append('circle')
+                .attr('cx', cx).attr('cy', headCy).attr('r', holeR)
+                .attr('fill', 'rgba(33, 37, 41, 0.65)'); // matches --glass-bg
+        }
+    }
+
     container.appendChild(svg.node());
 }
+
 
 /**
  * Turns the widget's series into drawable bar segments { month, y0, y1, tooltip } per mode:
@@ -238,6 +301,7 @@ export function renderRangeSlider(containerId, minMonth, maxMonth, selectedStart
     const domainMax = clampedMax > minMonth ? clampedMax : minMonth + 1;
     const state = { start: selectedStart ?? minMonth, end: selectedEnd ?? clampedMax };
     const labelOf = month => monthLabels?.[month - minMonth] ?? String(month);
+
 
     const margin = 10;        // room for the handles, which straddle the ends of the track
     const trackH = 8, handleH = 20, trackY = 11;

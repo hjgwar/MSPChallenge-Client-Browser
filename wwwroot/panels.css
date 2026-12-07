@@ -71,6 +71,19 @@
     box-shadow:     var(--glass-shadow-lg);
 }
 
+/* One row per plan when a plan-implementation marker's tooltip covers several plans (see
+   kpi-dashboard.js's markerTooltipHtml) — built with innerHTML, so this must stay a plain,
+   non-Blazor-scoped rule here rather than in a component's .razor.css. Reuses .user-dot (app.css)
+   for the team-colour indicator, matching the Plans panel's own row style. */
+.kpi-plan-marker-tooltip-row {
+    display:     flex;
+    align-items: center;
+    gap:         0.35rem;
+}
+.kpi-plan-marker-tooltip-row + .kpi-plan-marker-tooltip-row {
+    margin-top: 0.2rem;
+}
+
 .panel-center-overlay {
     position: fixed;
     top: 0;

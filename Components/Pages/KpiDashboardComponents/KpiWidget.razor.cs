@@ -14,6 +14,8 @@ public partial class KpiWidget : ComponentBase, IAsyncDisposable
 {
     [Inject] private IJSRuntime JS { get; set; } = null!;
     [Inject] private GameSessionService GameSessionService { get; set; } = null!;
+    [Inject] private GameUIStateService GameUIStateService { get; set; } = null!;
+    [Inject] private NavigationManager NavigationManager { get; set; } = null!;
 
     [Parameter, EditorRequired] public KpiCategoryState Category { get; set; } = null!;
     [Parameter, EditorRequired] public KpiWidgetInstance Instance { get; set; } = null!;
@@ -41,6 +43,20 @@ public partial class KpiWidget : ComponentBase, IAsyncDisposable
     /// <summary>Viewport position of the filter button, used to place the (viewport-fixed) filter list.</summary>
     private sealed record ElementRect(double Left, double Bottom, double ViewportWidth);
 
+    // ── Plan-implementation marker popup (chart) ───────────────────────────────
+    // Shown when the player clicks a chart marker covering more than one plan implemented the
+    // same month; a single-plan marker navigates straight to the Game page instead (see
+    // OnPlanMarkersClicked). Positioned at the raw click point rather than via getElementRect,
+    // since the marker is a dynamically-drawn SVG shape with no stable element id to look up.
+    private bool _planMarkerPopupOpen;
+    private List<(int PlanId, string Name, string Color)> _planMarkerPlans = [];
+    private double _planMarkerLeft;
+    private double _planMarkerTop;
+
+    private string PlanMarkerPopupStyle => FormattableString.Invariant(
+        $"left:{_planMarkerLeft}px; top:{_planMarkerTop}px;");
+
+
     // Tracks what was last actually drawn, so OnParametersSetAsync (which fires on every
     // parent re-render, e.g. every WS tick) only redraws the chart when something that
     // affects its output has actually changed.
@@ -56,6 +72,9 @@ public partial class KpiWidget : ComponentBase, IAsyncDisposable
     private int? _renderedEndMonth;
     private string _renderedMode = string.Empty;
     private string _renderedHiddenKey = string.Empty;
+    // Plans are never un-implemented and an implemented plan's StartDate never changes again, so
+    // a plain count is enough to detect "a new plan-implementation marker needs to be drawn".
+    private int  _renderedImplementedPlanCount = -1;
 
     private string PositionStyle =>
         $"grid-column: {Instance.Position.X + 1} / span {Instance.Position.W}; " +
@@ -124,6 +143,10 @@ public partial class KpiWidget : ComponentBase, IAsyncDisposable
         if (_module is null) return;
 
         var mostRecentMonth = Category.Values.Select(v => v.MostRecentMonth).DefaultIfEmpty(-1).Max();
+        // Excludes StartDate == -1 (Admin-seeded starting plans, implemented before the session
+        // even begins — not something the player should be drawn to) from the change-detection
+        // signal too, so it matches exactly what RenderAsync actually draws.
+        var implementedPlanCount = GameSessionService.Plans.Count(p => p.State == PlanState.IMPLEMENTED && p.StartDate != -1);
         var dataChanged = !_hasRendered
             || _renderedCountryId != ViewingCountryId
             || _renderedMostRecentMonth != mostRecentMonth
@@ -131,7 +154,8 @@ public partial class KpiWidget : ComponentBase, IAsyncDisposable
             || _renderedStartMonth != Instance.SelectedStartMonth
             || _renderedEndMonth != Instance.SelectedEndMonth
             || _renderedMode != ChartMode
-            || _renderedHiddenKey != HiddenKey;
+            || _renderedHiddenKey != HiddenKey
+            || _renderedImplementedPlanCount != implementedPlanCount;
         if (!dataChanged) return;
 
         await RenderAsync();
@@ -159,6 +183,27 @@ public partial class KpiWidget : ComponentBase, IAsyncDisposable
                 .ToList(),
         }).ToList();
 
+        // Plans never become un-implemented and an implemented plan's StartDate never changes
+        // again (see KpiWidget's change-detection guard above), so this list only ever grows.
+        // Bound to the chart's own currently-displayed range (not the whole session) so marker
+        // density follows the player's own zoom level, the same way the bars themselves do —
+        // rather than always squeezing the entire session into a fixed-width strip (see the
+        // slider-based first attempt at this feature). StartDate == -1 marks the Admin-seeded
+        // starting plans that already exist before the session begins; players shouldn't be
+        // drawn to those, so they never get a marker.
+        var planMarkers = GameSessionService.Plans
+            .Where(p => p.State == PlanState.IMPLEMENTED && p.StartDate != -1
+                        && p.StartDate >= startMonth && p.StartDate <= endMonth)
+            .Select(p => new
+            {
+                month = p.StartDate,
+                planId = p.PlanId,
+                name = p.Name,
+                color = GameSessionService.GetPlanCountryColor(p.Country),
+                monthLabel = GameSessionService.MonthToDate(p.StartDate),
+            })
+            .ToList();
+
         var chartPayload = JsonSerializer.Serialize(new
         {
             unit = Category.Definition.Unit,
@@ -166,13 +211,14 @@ public partial class KpiWidget : ComponentBase, IAsyncDisposable
             mode = ChartMode,
             averageColor = Category.Definition.CategoryColor,
             series,
+            planMarkers,
         });
 
         var monthLabels = Enumerable.Range(minMonth, maxMonth - minMonth + 1)
             .Select(GameSessionService.MonthToDate)
             .ToArray();
 
-        await _module.InvokeVoidAsync("renderWidget", _chartContainerId, chartPayload);
+        await _module.InvokeVoidAsync("renderWidget", _chartContainerId, chartPayload, _dotNetRef);
         await _module.InvokeVoidAsync("renderRangeSlider", _sliderContainerId, minMonth, maxMonth, startMonth, endMonth, monthLabels, _dotNetRef);
 
         _hasRendered = true;
@@ -183,6 +229,46 @@ public partial class KpiWidget : ComponentBase, IAsyncDisposable
         _renderedEndMonth = Instance.SelectedEndMonth;
         _renderedMode = ChartMode;
         _renderedHiddenKey = HiddenKey;
+        _renderedImplementedPlanCount = GameSessionService.Plans.Count(p => p.State == PlanState.IMPLEMENTED && p.StartDate != -1);
+    }
+
+    /// <summary>
+    /// Called from JS when the player clicks a plan-implementation marker on the chart. A single
+    /// plan navigates straight to the Game page; several plans sharing the same month show a small
+    /// pick list first (see the "kpi-plan-marker-popup" markup).
+    /// </summary>
+    [JSInvokable]
+    public void OnPlanMarkersClicked(int[] planIds, double clientX, double clientY, double viewportWidth)
+    {
+        if (planIds.Length == 1)
+        {
+            SelectPlanFromMarker(planIds[0]);
+            return;
+        }
+
+        _planMarkerPlans = GameSessionService.Plans
+            .Where(p => planIds.Contains(p.PlanId))
+            .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(p => (p.PlanId, p.Name, GameSessionService.GetPlanCountryColor(p.Country)))
+            .ToList();
+        if (_planMarkerPlans.Count == 0) return;
+
+        const double popupWidth = 220;
+        _planMarkerLeft = Math.Max(8, Math.Min(clientX, viewportWidth - popupWidth - 8));
+        _planMarkerTop = clientY + 8;
+        _planMarkerPopupOpen = true;
+        StateHasChanged();
+    }
+
+    private void ClosePlanMarkerPopup() => _planMarkerPopupOpen = false;
+
+    /// <summary>Selects the plan on the Game page's Active Plan panel, then navigates there.</summary>
+    private void SelectPlanFromMarker(int planId)
+    {
+        _planMarkerPopupOpen = false;
+        GameUIStateService.SelectedPlanId = planId;
+        GameUIStateService.EditMode = false;
+        NavigationManager.NavigateTo("/game");
     }
 
     /// <summary>Called from JS when the player drags the range-slider handles.</summary>
