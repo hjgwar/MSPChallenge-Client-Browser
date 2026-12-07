@@ -273,6 +273,42 @@ public static class GeometryUtils
     }
 
     /// <summary>
+    /// Total length of an open polyline — the sum of its consecutive segment lengths — in the
+    /// coordinates' own units. Callers in this app pass EPSG:3035 (metres) coordinates, so the
+    /// result is in metres.
+    /// </summary>
+    public static double CalculatePolylineLength(IReadOnlyList<double[]> coordinates)
+    {
+        double total = 0;
+        for (var i = 1; i < coordinates.Count; i++)
+        {
+            var dx = coordinates[i][0] - coordinates[i - 1][0];
+            var dy = coordinates[i][1] - coordinates[i - 1][1];
+            total += Math.Sqrt(dx * dx + dy * dy);
+        }
+        return total;
+    }
+
+    /// <summary>
+    /// Area of a (single-ring, hole-free) polygon via the shoelace formula, always non-negative
+    /// regardless of winding order. Closing the ring explicitly isn't required — the last vertex
+    /// wraps back to the first. In the coordinates' own squared units (EPSG:3035 metres → square metres).
+    /// </summary>
+    public static double CalculatePolygonArea(IReadOnlyList<double[]> coordinates)
+    {
+        if (coordinates.Count < 3) return 0;
+
+        double sum = 0;
+        for (var i = 0; i < coordinates.Count; i++)
+        {
+            var a = coordinates[i];
+            var b = coordinates[(i + 1) % coordinates.Count];
+            sum += a[0] * b[1] - b[0] * a[1];
+        }
+        return Math.Abs(sum) / 2.0;
+    }
+
+    /// <summary>
     /// Determines which country owns a coordinate based on EEZ polygon intersection.
     /// Returns the country ID or 0 if the point is not within any EEZ.
     /// </summary>

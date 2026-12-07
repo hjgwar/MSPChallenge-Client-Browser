@@ -27,8 +27,9 @@ public sealed partial class GameSessionService
         if (reportStatus is not null)
             await reportStatus("Loading game settings…");
 
-        // 1) Policy and simulation settings (currently fetched for completeness)
-        await apiClient.GetAsync("Game/PolicySimSettings");
+        // 1) Policy and simulation settings — includes the KPI category catalog (Ecology/Shipping/Other; Energy/CEL skipped).
+        var policySimRoot = await apiClient.GetAsync("Game/PolicySimSettings");
+        ParseKpiCatalog(ConversionUtils.GetPayload(policySimRoot));
 
         // 2) Global game config
         var configRoot = await apiClient.GetAsync("Game/Config");
@@ -245,6 +246,10 @@ public sealed partial class GameSessionService
         // Initial legend order follows server depth (bottom → top).
         _uiState.ResetLegendOrderFromVisibleDepth(LayerEntries);
 
+        // Both the KPI catalog (step 1, above) and LayerEntries are now loaded, so the layer-metric
+        // widgets (point/line/polygon counts per tab) can be derived — see GameSessionService.LayerMetrics.cs.
+        EnsureLayerMetricCategories();
+
         if (!string.IsNullOrEmpty(userSessionService.GameWsServerAddress) &&
             _ws.State != System.Net.WebSockets.WebSocketState.Open &&
             _ws.State != System.Net.WebSockets.WebSocketState.Connecting)
@@ -336,6 +341,7 @@ public sealed partial class GameSessionService
         var layerShort   = layer.TryGetProperty("layer_short",       out var ls2)  ? ls2.GetString()  ?? "" : "";
         var category     = layer.TryGetProperty("layer_category",    out var lc)   ? lc.GetString()   ?? "" : "";
         var subcategory  = layer.TryGetProperty("layer_subcategory", out var lsc)  ? lsc.GetString()  ?? "" : "";
+        var isGreen      = layer.TryGetProperty("layer_green", out var lg) && lg.ValueKind == JsonValueKind.Number && lg.GetInt32() != 0;
         var tooltip      = layer.TryGetProperty("layer_tooltip",     out var ltt)  ? ltt.GetString()  ?? "" : "";
         var displayName  = !string.IsNullOrWhiteSpace(layerShort) ? layerShort : ConversionUtils.FallbackDisplayName(layerName);
         var layerMedia   = layer.TryGetProperty("layer_media",       out var lm)   ? lm.GetString()   ?? "" : "";
@@ -473,7 +479,8 @@ public sealed partial class GameSessionService
             GeoType      = geoType ?? "",
             AssemblyTime = ConversionUtils.ParseAssemblyTime(layer),
             Editable     = editable,
-            EditingType  = editingType
+            EditingType  = editingType,
+            IsGreenEnergy = isGreen
         });
 
         return new MapLayerSnapshot

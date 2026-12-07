@@ -1,0 +1,93 @@
+.shepherd-enabled {
+    background: rgba(0, 0, 0, 0.8);
+    color: white;
+    border: 0;
+    text-align: center;
+}
+
+.shepherd-fullscreen {
+    width: 100%;
+    height: 100%;
+    z-index: 10000;
+    padding-top: 200px;
+}
+
+.shepherd-bottomscreen {
+    position: fixed !important;
+    bottom: 0 !important;
+    top: 100% !important;
+    width: 100%;
+    z-index: 10000;
+}
+
+.shepherd-backbutton, .shepherd-nextbutton {
+    position: absolute;
+    bottom: 0px;
+    font-size: 5.0rem;
+}
+
+.shepherd-backbutton {
+    left: 20px;
+}
+
+.shepherd-nextbutton {
+    right: 20px;
+}
+
+.shepherd-prevpartbutton, .shepherd-nextpartbutton, .shepherd-cancel-icon {
+    position: absolute;
+    top: 5px;
+}
+
+.shepherd-cancel-icon {
+    right: 10px;
+}
+
+.shepherd-prevpartbutton {
+    left: 50px;
+}
+
+.shepherd-nextpartbutton {
+    right: 50px;
+}
+
+.shepherd-bottomscreen {
+    position: fixed !important;
+    bottom: 0 !important;
+    top: 100% !important;
+    width: 100%;
+    z-index: 10000;
+}
+
+.shepherd-title {
+    text-transform: uppercase;
+}
+
+.shepherd-fullscreen .shepherd-title {
+    font-size: 5.5rem;
+}
+
+.shepherd-text {
+    font-size: 1.4rem;
+}
+
+.shepherd-fullscreen .shepherd-text {
+    padding: 50px;
+}
+
+.shepherd-bottomscreen .shepherd-text {
+    padding: 20px;
+}
+
+.shepherd-button, .shepherd-cancel-icon {
+    margin: 0px 10px;
+    border: 0;
+    background: transparent;
+    color: white;
+}
+
+/* Glow & outline on the element highlighted by Shepherd */
+.shepherd-target-highlight,
+.shepherd-target.shepherd-enabled {
+    box-shadow: 0 0 0 5px rgba(255, 215, 0, 0.9) !important;
+}

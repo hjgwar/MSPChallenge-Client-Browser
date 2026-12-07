@@ -1,0 +1,78 @@
+.plan-detail-title {
+    font-weight: 600;
+    color: #f8f9fa;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Description: single-line truncated by default, expands via Blazor toggle */
+.plan-detail-desc {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.2rem;
+    color: #adb5bd;
+    line-height: 1.35;
+}
+
+.plan-detail-desc-text {
+    flex: 1;
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    word-break: break-word;
+}
+
+.plan-detail-desc-text--expanded {
+    display: block;
+    overflow: visible;
+}
+
+.plan-detail-desc-btn {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    background: none;
+    border: 1px solid rgba(116,192,252,0.4);
+    border-radius: 3px;
+    color: #74c0fc;
+    cursor: pointer;
+    padding: 1px 3px;
+    line-height: 1;
+    margin-top: 1px;
+}
+
+.plan-detail-desc-btn svg {
+    width: 10px;
+    height: 10px;
+}
+
+.plan-detail-desc-btn:hover {
+    background: rgba(116,192,252,0.12);
+    border-color: rgba(116,192,252,0.7);
+}
+
+/* ─ Edit-mode text inputs ─ */
+.plan-edit-input {
+    width: 100%;
+    box-sizing: border-box;
+    background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 0.3rem;
+    color: #f8f9fa;
+    padding: 0.3rem 0.45rem;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.12s;
+}
+
+.plan-edit-input:focus {
+    border-color: rgba(116,192,252,0.6);
+}
+
+.plan-edit-input:disabled {
+    opacity: 0.45;
+    cursor: default;
+}

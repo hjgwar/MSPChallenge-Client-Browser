@@ -7,10 +7,6 @@ public partial class PlansList : GameComponentBase, IDisposable
 {
     private ConfirmDialog forceUnlockDialog = null!;
     private readonly Dictionary<int, string> _planIssueSeverity = [];
-    
-    private Dictionary<int, string> _countryColours => GameSessionService.Countries
-        .Where(c => c.Id > 0)
-        .ToDictionary(c => c.Id, c => c.Color);
 
     private Dictionary<int, string> _countryNames => GameSessionService.Countries
         .Where(c => c.Id > 0)

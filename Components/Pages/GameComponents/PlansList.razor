@@ -3,7 +3,7 @@
 <ConfirmDialog @ref="forceUnlockDialog" />
 <div class="panel plans-panel" id="plans-panel-float">
     <div class="panel-title plans-panel-header plans-panel-drag-handle">
-        <span style="flex: 1">Plans</span>
+        Plans
         <button class="panel-close-btn" title="Close" @onclick="@(() => SetPlansPanelOpen(false))">&#10005;</button>
     </div>
     <div class="panel-content plans-panel-content">
@@ -34,9 +34,7 @@
             {
                 @foreach (var plan in _statePlans)
                 {
-                    var _planDotColour = (plan.Country == 1 || plan.Country == 2)
-                        ? "#ff69b4"
-                        : _countryColours.GetValueOrDefault(plan.Country, "#6c757d");
+                    var _planDotColour = GameSessionService.GetPlanCountryColor(plan.Country);
                     <div class="plan-row @((GameUIStateService.SelectedPlanId == plan.PlanId) ? "plan-row--selected" : "")"
                         @onclick="@(() => SelectPlanAsync(plan))">
                         @if (plan.LockedByUserId != 0)

@@ -5,11 +5,14 @@ using MSPChallenge_Client_Browser.Models;
 
 namespace MSPChallenge_Client_Browser.Components.Pages.GameComponents;
 
-public partial class MapViewPort
+public partial class MapViewPort : IDisposable
 {
     [Inject] private IJSRuntime JS { get; set; } = default!;
 
     public IJSObjectReference? MapJSModule;
+
+    // Version of the energy output last sent to the map labels (see GameSessionService.EnergyOutputVersion).
+    private int _sentEnergyOutputVersion = -1;
 
     // Layers whose full geometry has already been parsed and added to OpenLayers this
     // session; re-showing them only needs a visibility toggle, not a full rebuild.
@@ -19,12 +22,56 @@ public partial class MapViewPort
     /// <summary>Resolves once <see cref="MapJSModule"/> has been imported and is ready to use.</summary>
     public Task WhenReady => _readyTcs.Task;
 
+    protected override void OnInitialized() => GameSessionService.Changed += OnGameStateChanged;
+
+    public void Dispose() => GameSessionService.Changed -= OnGameStateChanged;
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender)
             return;
         MapJSModule = await JS.InvokeAsync<IJSObjectReference>("import", "/js/map.js");
         _readyTcs.SetResult();
+        await SendEnergyOutputLabelsAsync();
+    }
+
+    private void OnGameStateChanged()
+    {
+        if (MapJSModule is null || _sentEnergyOutputVersion == GameSessionService.EnergyOutputVersion) return;
+        // Snapshot on the calling thread (the one that applied the update) so the dictionary
+        // can't change underneath us, then hop to the component's context to talk to JS.
+        var (version, payload) = BuildEnergyOutputPayload();
+        _ = InvokeAsync(() => SendEnergyOutputLabelsAsync(version, payload));
+    }
+
+    private (int Version, string Payload) BuildEnergyOutputPayload()
+    {
+        var version = GameSessionService.EnergyOutputVersion;
+        var payload = JsonSerializer.Serialize(GameSessionService.GetEnergyOutputSnapshot()
+            .Select(kvp => new { id = kvp.Key, capacity = kvp.Value.Capacity, maxCapacity = kvp.Value.MaxCapacity }));
+        return (version, payload);
+    }
+
+    private async Task SendEnergyOutputLabelsAsync()
+    {
+        var (version, payload) = BuildEnergyOutputPayload();
+        await SendEnergyOutputLabelsAsync(version, payload);
+    }
+
+    /// <summary>
+    /// Pushes the latest per-geometry energy output to the map, which draws "capacity / maxcapacity"
+    /// labels on matching features when zoomed in. Skips versions that were already sent.
+    /// </summary>
+    private async Task SendEnergyOutputLabelsAsync(int version, string payload)
+    {
+        if (MapJSModule is null || version <= _sentEnergyOutputVersion) return;
+
+        try
+        {
+            await MapJSModule.InvokeVoidAsync("setEnergyOutputLabels", payload);
+            _sentEnergyOutputVersion = version;
+        }
+        catch (JSDisconnectedException) { /* circuit already gone */ }
     }
 
     // Public method for UI components
@@ -43,11 +90,18 @@ public partial class MapViewPort
 
             // If a plan is currently selected, immediately project prior-plan changes onto
             // this layer so the user sees the correct world state without re-selecting the plan.
-            if (!skipProjection && GameUIStateService.SelectedPlanId != 0)
+            // Otherwise (default view), project every already-implemented plan instead, so the
+            // layer shows the current "now" world state without requiring a plan to be selected.
+            if (!skipProjection)
             {
-                var viewedPlan = GameSessionService.Plans.FirstOrDefault(p => p.PlanId == GameUIStateService.SelectedPlanId);
+                var viewedPlan = GameUIStateService.SelectedPlanId is > 0
+                    ? GameSessionService.Plans.FirstOrDefault(p => p.PlanId == GameUIStateService.SelectedPlanId)
+                    : null;
+
                 if (viewedPlan is not null)
                     await ApplyPlanProjectionAsync(viewedPlan.StartDate, entry.LayerId, currentPlan: viewedPlan);
+                else
+                    await ApplyDefaultWorldProjectionAsync(entry.LayerId);
             }
         }
         else if (MapJSModule is not null)
@@ -101,18 +155,19 @@ public partial class MapViewPort
             return;
         }
 
-        if (!string.IsNullOrEmpty(snapshot.VectorGeometriesJson))
-        {
-            await MapJSModule.InvokeVoidAsync(
-                "addVectorLayer",
-                snapshot.LayerId,
-                snapshot.VectorGeometriesJson,
-                snapshot.GeoType,
-                snapshot.TypeColors,
-                visible,
-                snapshot.LabelKey);
-            _materializedLayerIds.Add(layerId);
-        }
+        // Always materialize vector layers, even when the base dataset has zero features (e.g. an
+        // "Energy Cables" layer that only ever contains plan-added geometry) — the (empty) OpenLayers
+        // vector layer still needs to exist so ApplyDefaultWorldProjectionAsync/ApplyPlanProjectionAsync
+        // can add implemented/viewed plans' geometry onto it afterwards.
+        await MapJSModule.InvokeVoidAsync(
+            "addVectorLayer",
+            snapshot.LayerId,
+            snapshot.VectorGeometriesJson ?? "[]",
+            snapshot.GeoType,
+            snapshot.TypeColors,
+            visible,
+            snapshot.LabelKey);
+        _materializedLayerIds.Add(layerId);
     }
 
     /// <summary>
@@ -124,13 +179,38 @@ public partial class MapViewPort
     /// </summary>
     public async Task ApplyPlanProjectionAsync(int planStartDate, string? singleLayerId = null, Plan? currentPlan = null)
     {
-        if (MapJSModule is null) return;
-
         // Prior finalised plans' hide/add contributions are cached per cutoff month in
         // GameSessionService (invalidated whenever plan data changes), so switching between
         // already-viewed plans/cutoffs during a long session no longer re-walks the full
         // plan history each time.
         var projection = GameSessionService.GetFinalizedPlansProjection(planStartDate);
+        await SendProjectionToMapAsync(projection, singleLayerId, currentPlan);
+    }
+
+    /// <summary>
+    /// Computes and sends the "now" world-state projection — every already-implemented plan's
+    /// geometry — to the map. Used for the default view (no plan selected), so plans that have
+    /// already been implemented (including starting plans implemented at the end of the Setup
+    /// phase) are visible without the player needing to select them, mirroring how
+    /// <see cref="ApplyPlanProjectionAsync"/> already does this for a specific plan's time context.
+    /// Pass <paramref name="singleLayerId"/> to restrict processing to one layer — used when the
+    /// user activates a layer from the panel while no plan is selected.
+    /// </summary>
+    public async Task ApplyDefaultWorldProjectionAsync(string? singleLayerId = null)
+    {
+        var projection = GameSessionService.GetImplementedPlansProjection();
+        await SendProjectionToMapAsync(projection, singleLayerId);
+    }
+
+    /// <summary>
+    /// Shared by <see cref="ApplyPlanProjectionAsync"/> and <see cref="ApplyDefaultWorldProjectionAsync"/>:
+    /// filters a <see cref="PlanProjection"/> down to <paramref name="singleLayerId"/> (if given),
+    /// optionally folds in <paramref name="currentPlan"/>'s own deletions/modifications, and pushes
+    /// the result to the map via the (idempotent) JS "applyPlanProjection" call.
+    /// </summary>
+    private async Task SendProjectionToMapAsync(PlanProjection projection, string? singleLayerId, Plan? currentPlan = null)
+    {
+        if (MapJSModule is null) return;
 
         var hiddenFeatures = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
         var addedFeatures  = new List<object>();

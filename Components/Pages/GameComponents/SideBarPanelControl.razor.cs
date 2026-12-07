@@ -29,7 +29,13 @@ public partial class SideBarPanelControl : IDisposable
         NavigationManager.NavigateTo("/game/dependencies");
     }
 
-    public async Task OpenHomePage()
+    public void OpenKpiDashboardPage()
+    {
+        if (IsNavigationPrevented()) return;
+        NavigationManager.NavigateTo("/game/kpi-dashboard");
+    }
+
+    public async Task OpenSettingsPanel()
     {
         if (IsNavigationPrevented()) return;
         await GameSessionService.ResetAsync();

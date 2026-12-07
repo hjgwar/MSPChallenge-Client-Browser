@@ -1,6 +1,9 @@
 // MSP Challenge OpenLayers interop module
 // Requires: ol (OpenLayers global) and proj4 (global) loaded before this module.
 
+import { makeDraggable } from './draggable.js';
+import { formatSiValue } from './units.js';
+
 // Register EPSG:3035 (ETRS89 / LAEA Europe) with proj4 and tell OpenLayers about it.
 proj4.defs('EPSG:3035',
     '+proj=laea +lat_0=52 +lon_0=10 +x_0=4321000 +y_0=3210000 ' +
@@ -12,6 +15,13 @@ const vectorLayers = {};  // layerId -> ol.layer.Vector
 const rasterLayers = {};  // layerId -> ol.layer.Image
 // Stores the original (pre-colormap) greyscale canvas per raster layer for click hit-testing.
 const rasterRawCanvases = {};  // layerId -> { canvas: OffscreenCanvas, extent: [minX,minY,maxX,maxY] }
+
+// Energy geometry id -> "capacity / maxcapacity" label text. Looked up while styling (rather than
+// stored on the features) because layers and projected features are rebuilt often.
+let energyOutputLabels = new Map();
+// Map resolution (metres per pixel) below which energy labels are drawn; zoomed out, hundreds of
+// cable and source labels would overlap.
+const ENERGY_LABEL_MAX_RESOLUTION = 50;
 
 // Decode a data URL into an OffscreenCanvas (preserving the raw pixel data).
 function decodeToOffscreenCanvas(dataUrl) {
@@ -107,13 +117,20 @@ export function addVectorLayer(layerId, geometriesJson, geoType, typeColors, vis
         features.push(new ol.Feature({ geometry: olGeom, mspId: g.id, mspType: (parseInt(g.type, 10) || 0), mspLabel: labelVal, mspData: g.data ?? {} }));
     }
 
-    if (features.length === 0) return;
+    // Register the (possibly empty) layer even when the base dataset has no features yet — e.g.
+    // "Energy Cables" layers that only ever contain plan-added geometry. applyPlanProjection/
+    // showPlanGeometry need vectorLayers[layerId] to exist so they can add features onto it later.
+    const labelFontPx = fontSizePx('--font-size-small');
 
     const styleFunction = (feature, resolution) => {
         if (feature.get('_projHidden')) return null;
         const idx = feature.get('mspType') ?? 0;
         const hex = colors[idx] ?? colors[0] ?? '#3388ff';
-        const label = (labelKey && resolution < 5000) ? (feature.get('mspLabel') || '') : '';
+        const energyLabel = resolution < ENERGY_LABEL_MAX_RESOLUTION
+            ? energyOutputLabels.get(String(feature.get('mspId')))
+            : undefined;
+        const label = energyLabel ?? ((labelKey && resolution < 5000) ? (feature.get('mspLabel') || '') : '');
+        const isPoint = feature.getGeometry()?.getType() === 'Point';
         return new ol.style.Style({
             fill:   new ol.style.Fill({ color: hexToRgba(hex, 0.45) }),
             stroke: new ol.style.Stroke({ color: hexToRgba(hex, 0.9), width: 1.5 }),
@@ -124,10 +141,10 @@ export function addVectorLayer(layerId, geometriesJson, geoType, typeColors, vis
             }),
             text: label ? new ol.style.Text({
                 text: label,
-                font: '11px/1 sans-serif',
+                font: `${labelFontPx}px/1 sans-serif`,
                 fill:   new ol.style.Fill({ color: '#ffffff' }),
                 stroke: new ol.style.Stroke({ color: '#333333', width: 2.5 }),
-                offsetY: -14,
+                offsetY: (isPoint || energyLabel === undefined) ? -14 : 0, // energy labels on polygons/lines sit on the shape itself
                 overflow: true
             }) : null
         });
@@ -141,6 +158,21 @@ export function addVectorLayer(layerId, geometriesJson, geoType, typeColors, vis
     layer.setVisible(visible);
     map.addLayer(layer);
     vectorLayers[layerId] = layer;
+}
+
+/**
+ * Replaces the per-geometry energy output used for "capacity / maxcapacity" map labels and
+ * restyles the vector layers. Only features whose mspId has an entry are labelled.
+ * @param {string} outputJson - JSON: [{ id, capacity, maxCapacity }] in Watts
+ */
+export function setEnergyOutputLabels(outputJson) {
+    energyOutputLabels = new Map(JSON.parse(outputJson).map(o => [
+        String(o.id),
+        `${formatSiValue(o.capacity, 'W')} / ${formatSiValue(o.maxCapacity, 'W')}`
+    ]));
+    for (const layer of Object.values(vectorLayers)) {
+        if (typeof layer.getSource === 'function') layer.changed();
+    }
 }
 
 /**
@@ -559,6 +591,16 @@ export function initLegendDrag(dotNetRef) {
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
+
+// Canvas text can't use CSS variables, so resolve a font-size design token (see tokens.css) to pixels.
+function fontSizePx(cssVar) {
+    const probe = document.createElement('span');
+    probe.style.cssText = `position:absolute;visibility:hidden;font-size:var(${cssVar})`;
+    document.body.appendChild(probe);
+    const px = parseFloat(getComputedStyle(probe).fontSize);
+    probe.remove();
+    return px;
+}
 
 function hexToRgba(hex, alpha) {
     if (!hex || !hex.startsWith('#')) return `rgba(51,136,255,${alpha ?? 1})`;
@@ -1485,40 +1527,28 @@ function initPanelDrag(panel) {
     const handle = panel.querySelector('.plans-panel-drag-handle');
     if (!handle) return;
 
-    let startX, startY, startLeft, startTop;
+    let startLeft, startTop;
 
-    handle.addEventListener('pointerdown', e => {
-        // Only primary button
-        if (e.button !== 0) return;
-        // Don't swallow clicks on interactive children (close button, etc.)
-        if (e.target.closest('button, a, input, select')) return;
-        e.preventDefault();
-        handle.setPointerCapture(e.pointerId);
-
-        // Resolve current position: if still using CSS transform centering,
-        // switch to explicit left/top so dragging works predictably.
-        const rect = panel.getBoundingClientRect();
-        panel.style.left      = rect.left + 'px';
-        panel.style.top       = rect.top  + 'px';
-        panel.style.transform = 'none';
-        panel.classList.add('plans-panel--dragged');
-
-        startX    = e.clientX;
-        startY    = e.clientY;
-        startLeft = rect.left;
-        startTop  = rect.top;
-    });
-
-    handle.addEventListener('pointermove', e => {
-        if (e.buttons !== 1) return;
-        const dx = e.clientX - startX;
-        const dy = e.clientY - startY;
-        // Clamp inside the viewport with a small margin
-        const margin = 8;
-        const newLeft = Math.max(margin, Math.min(window.innerWidth  - panel.offsetWidth  - margin, startLeft + dx));
-        const newTop  = Math.max(margin, Math.min(window.innerHeight - panel.offsetHeight - margin, startTop  + dy));
-        panel.style.left = newLeft + 'px';
-        panel.style.top  = newTop  + 'px';
+    makeDraggable(handle, {
+        onStart: () => {
+            // Resolve current position: if still using CSS transform centering,
+            // switch to explicit left/top so dragging works predictably.
+            const rect = panel.getBoundingClientRect();
+            panel.style.left      = rect.left + 'px';
+            panel.style.top       = rect.top  + 'px';
+            panel.style.transform = 'none';
+            panel.classList.add('plans-panel--dragged');
+            startLeft = rect.left;
+            startTop  = rect.top;
+        },
+        onMove: (dx, dy) => {
+            // Clamp inside the viewport with a small margin
+            const margin = 8;
+            const newLeft = Math.max(margin, Math.min(window.innerWidth  - panel.offsetWidth  - margin, startLeft + dx));
+            const newTop  = Math.max(margin, Math.min(window.innerHeight - panel.offsetHeight - margin, startTop  + dy));
+            panel.style.left = newLeft + 'px';
+            panel.style.top  = newTop  + 'px';
+        },
     });
 }
 

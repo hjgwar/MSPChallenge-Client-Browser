@@ -78,7 +78,9 @@ function render(data) {
         .attr('width',   W)
         .attr('height',  H)
         .attr('overflow','visible')   // let labels render beyond SVG bounds into container
-        .style('display','block');
+        .style('display','block')
+        .style('backdrop-filter', 'blur(10px)')
+        .style('min-height', '100%');
 
     // Arrow marker â€” fill inherits the path's stroke colour via SVG 2 context-stroke
     svg.append('defs').append('marker')
@@ -173,7 +175,7 @@ function render(data) {
         .style('position',       'absolute')
         .style('background',     'rgba(10,22,34,0.94)')
         .style('color',          '#cde6f5')
-        .style('font-size',      '12px')
+        .style('font-size',      'var(--font-size-base)')
         .style('line-height',    '1.5')
         .style('padding',        '8px 12px')
         .style('border-radius',  '6px')
@@ -239,7 +241,7 @@ function render(data) {
         .attr('text-anchor',       d => d.x < Math.PI ? 'start' : 'end')
         .attr('dominant-baseline', 'middle')
         .attr('fill',              '#c2dde8')
-        .attr('font-size',         '11px')
+        .style('font-size',        'var(--font-size-small)')
         .attr('letter-spacing',    '0.02em')
         .attr('paint-order',       'stroke')
         .attr('stroke',            HALO)

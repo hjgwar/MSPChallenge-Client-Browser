@@ -78,6 +78,16 @@ public sealed partial class GameSessionService : IAsyncDisposable
     private readonly Dictionary<int, List<PlanMessage>> _planMessagesByPlanId = new();
     private int _nextPlanMessageSequence = 1;
 
+    /// <summary>
+    /// Implemented plans ordered chronologically by <see cref="Plan.StartDate"/>. Intentionally
+    /// includes Admin-seeded starting plans (<c>StartDate == -1</c>) — unlike the plan-marker UI
+    /// (which excludes them, since players shouldn't be drawn to events they didn't cause), any
+    /// future metric that aggregates plan geometry (e.g. total cable length) must count them as
+    /// real baseline infrastructure already present at session start.
+    /// </summary>
+    public IEnumerable<Plan> ImplementedPlans =>
+        _plans.Where(p => p.State == PlanState.IMPLEMENTED).OrderBy(p => p.StartDate).ThenBy(p => p.PlanId);
+
     public IReadOnlyList<PlanMessage> GetPlanMessages(int planId) =>
         _planMessagesByPlanId.TryGetValue(planId, out var messages)
             ? messages
@@ -196,171 +206,191 @@ public sealed partial class GameSessionService : IAsyncDisposable
                 MergePlanMessages(kvp.Key, kvp.Value);
         }
 
-        if (!payload.TryGetProperty("plan", out var plansEl) ||
-            plansEl.ValueKind != JsonValueKind.Array)
-            return;
+        // KPI values (Ecology/Shipping/Other; Energy/CEL has its own dedicated pipeline — see
+        // GameSessionService.Energy.cs) — independent of "plan" being present.
+        ApplyKpiSimulationUpdates(payload);
 
-        foreach (var p in plansEl.EnumerateArray())
+        var hasPlanUpdates = payload.TryGetProperty("plan", out var plansEl) &&
+                              plansEl.ValueKind == JsonValueKind.Array;
+        if (hasPlanUpdates)
         {
-            var id          = ConversionUtils.GetIntProp(p, "id");
-            var name        = ConversionUtils.GetStringProp(p, "name")        ?? $"Plan {id}";
-            var description = ConversionUtils.GetStringProp(p, "description") ?? "";
-            var state       = ConversionUtils.GetStringProp(p, "state")       ?? "";
-            var country     = ConversionUtils.GetIntProp(p, "country");
-            var startdate   = ConversionUtils.GetIntProp(p, "startdate");
-
-            var planLayers = new List<PlanLayerData>();
-            if (p.TryGetProperty("layers", out var layersEl) && layersEl.ValueKind == JsonValueKind.Array)
+            foreach (var p in plansEl.EnumerateArray())
             {
-                foreach (var l in layersEl.EnumerateArray())
+                var id          = ConversionUtils.GetIntProp(p, "id");
+                var name        = ConversionUtils.GetStringProp(p, "name")        ?? $"Plan {id}";
+                var description = ConversionUtils.GetStringProp(p, "description") ?? "";
+                var state       = ConversionUtils.GetStringProp(p, "state")       ?? "";
+                var country     = ConversionUtils.GetIntProp(p, "country");
+                var startdate   = ConversionUtils.GetIntProp(p, "startdate");
+
+                var planLayers = new List<PlanLayerData>();
+                if (p.TryGetProperty("layers", out var layersEl) && layersEl.ValueKind == JsonValueKind.Array)
                 {
-                    var planLayerId = ConversionUtils.GetStringProp(l, "layerid") ?? "";
-                    var originalId  = ConversionUtils.GetStringProp(l, "original") ?? "";
-                    var layerState  = ConversionUtils.GetStringProp(l, "state") ?? "";
-                    var geometries  = new List<PlanGeometryItem>();
-
-                    if (l.TryGetProperty("geometry", out var geoArr) && geoArr.ValueKind == JsonValueKind.Array)
+                    foreach (var l in layersEl.EnumerateArray())
                     {
-                        foreach (var g in geoArr.EnumerateArray())
-                        {
-                            var activeStr = ConversionUtils.GetStringProp(g, "active") ?? "1";
-                            if (activeStr == "0") continue;
+                        var planLayerId = ConversionUtils.GetStringProp(l, "layerid") ?? "";
+                        var originalId  = ConversionUtils.GetStringProp(l, "original") ?? "";
+                        var layerState  = ConversionUtils.GetStringProp(l, "state") ?? "";
+                        var geometries  = new List<PlanGeometryItem>();
 
-                            if (g.TryGetProperty("geometry", out var coords) && coords.ValueKind == JsonValueKind.Array)
+                        if (l.TryGetProperty("geometry", out var geoArr) && geoArr.ValueKind == JsonValueKind.Array)
+                        {
+                            foreach (var g in geoArr.EnumerateArray())
                             {
-                                var pts = new List<double[]>();
-                                foreach (var pt in coords.EnumerateArray())
+                                var activeStr = ConversionUtils.GetStringProp(g, "active") ?? "1";
+                                if (activeStr == "0") continue;
+
+                                if (g.TryGetProperty("geometry", out var coords) && coords.ValueKind == JsonValueKind.Array)
                                 {
-                                    if (pt.ValueKind == JsonValueKind.Array && pt.GetArrayLength() >= 2)
-                                        pts.Add([pt[0].GetDouble(), pt[1].GetDouble()]);
-                                }
-                                if (pts.Count > 0)
-                                {
-                                    var geoId   = ConversionUtils.GetStringProp(g, "id")         ?? "";
-                                    var persId  = ConversionUtils.GetStringProp(g, "persistent") ?? "";
-                                    var typeStr = ConversionUtils.GetStringProp(g, "type")       ?? "0";
-                                    var typeIdx = int.TryParse(typeStr, out var ti) ? ti : 0;
-                                    geometries.Add(new PlanGeometryItem(pts, geoId, persId, typeIdx));
+                                    var pts = new List<double[]>();
+                                    foreach (var pt in coords.EnumerateArray())
+                                    {
+                                        if (pt.ValueKind == JsonValueKind.Array && pt.GetArrayLength() >= 2)
+                                            pts.Add([pt[0].GetDouble(), pt[1].GetDouble()]);
+                                    }
+                                    if (pts.Count > 0)
+                                    {
+                                        var geoId   = ConversionUtils.GetStringProp(g, "id")         ?? "";
+                                        var persId  = ConversionUtils.GetStringProp(g, "persistent") ?? "";
+                                        var typeStr = ConversionUtils.GetStringProp(g, "type")       ?? "0";
+                                        var typeIdx = int.TryParse(typeStr, out var ti) ? ti : 0;
+                                        var geoCountry = ConversionUtils.GetIntProp(g, "country");
+                                        geometries.Add(new PlanGeometryItem(pts, geoId, persId, typeIdx, geoCountry));
+                                    }
                                 }
                             }
                         }
-                    }
 
-                    var deletedIds = new List<string>();
-                    if (l.TryGetProperty("deleted", out var deletedEl) && deletedEl.ValueKind == JsonValueKind.Array)
-                    {
-                        foreach (var d in deletedEl.EnumerateArray())
+                        var deletedIds = new List<string>();
+                        if (l.TryGetProperty("deleted", out var deletedEl) && deletedEl.ValueKind == JsonValueKind.Array)
                         {
-                            var dId = d.ValueKind == JsonValueKind.String ? d.GetString() : d.ToString();
-                            if (!string.IsNullOrEmpty(dId)) deletedIds.Add(dId);
+                            foreach (var d in deletedEl.EnumerateArray())
+                            {
+                                var dId = d.ValueKind == JsonValueKind.String ? d.GetString() : d.ToString();
+                                if (!string.IsNullOrEmpty(dId)) deletedIds.Add(dId);
+                            }
                         }
-                    }
 
-                    planLayers.Add(new PlanLayerData(planLayerId, originalId, layerState, geometries, deletedIds));
-                }
-            }
-
-            var constructionTime = planLayers
-                .Select(l => LayerEntries.FirstOrDefault(e => e.LayerId == l.OriginalLayerId)?.AssemblyTime ?? 0)
-                .DefaultIfEmpty(0)
-                .Max();
-
-            var policyNames = new List<string>();
-            var policyTypes = new List<string>();
-            if (p.TryGetProperty("policies", out var polEl) && polEl.ValueKind == JsonValueKind.Array)
-            {
-                foreach (var pol in polEl.EnumerateArray())
-                {
-                    var ptype = ConversionUtils.GetStringProp(pol, "policy_type")?.ToLowerInvariant();
-                    var display = ptype switch
-                    {
-                        "fishing"  => "Fishing Effort",
-                        "energy"   => "Energy Distribution",
-                        "shipping" => "Shipping Safety Zones",
-                        _          => null
-                    };
-                    if (display is not null && !policyNames.Contains(display))
-                    {
-                        policyNames.Add(display);
-                        policyTypes.Add(ptype!);
+                        planLayers.Add(new PlanLayerData(planLayerId, originalId, layerState, geometries, deletedIds));
                     }
                 }
-            }
 
-            Dictionary<int, int>? votes = null;
-            if (p.TryGetProperty("votes", out var votesEl) && votesEl.ValueKind == JsonValueKind.Array)
-            {
-                votes = new Dictionary<int, int>();
-                foreach (var v in votesEl.EnumerateArray())
+                var constructionTime = planLayers
+                    .Select(l => LayerEntries.FirstOrDefault(e => e.LayerId == l.OriginalLayerId)?.AssemblyTime ?? 0)
+                    .DefaultIfEmpty(0)
+                    .Max();
+
+                var policyNames = new List<string>();
+                var policyTypes = new List<string>();
+                var energyGrids = new List<EnergyGridDefinition>();
+                if (p.TryGetProperty("policies", out var polEl) && polEl.ValueKind == JsonValueKind.Array)
                 {
-                    var cidEl2 = v.TryGetProperty("country", out var cidEl) ? cidEl : default;
-                    var vEl2   = v.TryGetProperty("vote",    out var vEl)    ? vEl    : default;
-                    var cid = cidEl2.ValueKind == JsonValueKind.Number ? cidEl2.GetInt32()
-                            : cidEl2.ValueKind == JsonValueKind.String && int.TryParse(cidEl2.GetString(), out var ci) ? ci : 0;
-                    var voteVal = vEl2.ValueKind == JsonValueKind.Number ? vEl2.GetInt32()
-                                : vEl2.ValueKind == JsonValueKind.String && int.TryParse(vEl2.GetString(), out var vi) ? vi : -1;
-                    if (cid > 0) votes[cid] = voteVal;
-                }
-            }
+                    foreach (var pol in polEl.EnumerateArray())
+                    {
+                        var ptype = ConversionUtils.GetStringProp(pol, "policy_type")?.ToLowerInvariant();
+                        var display = ptype switch
+                        {
+                            "fishing"  => "Fishing Effort",
+                            "energy"   => "Energy Distribution",
+                            "shipping" => "Shipping Safety Zones",
+                            _          => null
+                        };
+                        if (display is not null && !policyNames.Contains(display))
+                        {
+                            policyNames.Add(display);
+                            policyTypes.Add(ptype!);
+                        }
 
-            if (p.TryGetProperty("planmessages", out var planPmEl) && planPmEl.ValueKind == JsonValueKind.Array)
-            {
-                var nestedMessages = new List<PlanMessage>();
-                foreach (var pm in planPmEl.EnumerateArray())
+                        if (ptype == "energy")
+                            energyGrids.AddRange(ParseEnergyGrids(pol));
+                    }
+                }
+
+                Dictionary<int, int>? votes = null;
+                if (p.TryGetProperty("votes", out var votesEl) && votesEl.ValueKind == JsonValueKind.Array)
                 {
-                    var message = ConversionUtils.ParsePlanMessage(pm, id, _nextPlanMessageSequence++);
-                    if (message is not null)
-                        nestedMessages.Add(message);
+                    votes = new Dictionary<int, int>();
+                    foreach (var v in votesEl.EnumerateArray())
+                    {
+                        var cidEl2 = v.TryGetProperty("country", out var cidEl) ? cidEl : default;
+                        var vEl2   = v.TryGetProperty("vote",    out var vEl)    ? vEl    : default;
+                        var cid = cidEl2.ValueKind == JsonValueKind.Number ? cidEl2.GetInt32()
+                                : cidEl2.ValueKind == JsonValueKind.String && int.TryParse(cidEl2.GetString(), out var ci) ? ci : 0;
+                        var voteVal = vEl2.ValueKind == JsonValueKind.Number ? vEl2.GetInt32()
+                                    : vEl2.ValueKind == JsonValueKind.String && int.TryParse(vEl2.GetString(), out var vi) ? vi : -1;
+                        if (cid > 0) votes[cid] = voteVal;
+                    }
                 }
-                if (nestedMessages.Count > 0)
-                    MergePlanMessages(id, nestedMessages);
+
+                if (p.TryGetProperty("planmessages", out var planPmEl) && planPmEl.ValueKind == JsonValueKind.Array)
+                {
+                    var nestedMessages = new List<PlanMessage>();
+                    foreach (var pm in planPmEl.EnumerateArray())
+                    {
+                        var message = ConversionUtils.ParsePlanMessage(pm, id, _nextPlanMessageSequence++);
+                        if (message is not null)
+                            nestedMessages.Add(message);
+                    }
+                    if (nestedMessages.Count > 0)
+                        MergePlanMessages(id, nestedMessages);
+                }
+
+                var lockedByUserId = ConversionUtils.GetIntProp(p, "locked");
+                var storedCount = _planMessagesByPlanId.TryGetValue(id, out var storedMessages)
+                    ? storedMessages.Count : 0;
+                var payloadCount = ConversionUtils.GetNullableIntProp(p, "message_count", "messagecount", "messages") ?? 0;
+                var msgCount = Math.Max(storedCount, payloadCount);
+
+                // Use TryParse with ignoreCase so servers that send lowercase state strings
+                // (e.g. "approved", "implemented") are handled correctly. Skip plan entries
+                // with a missing or unrecognised state to prevent an exception from aborting
+                // all remaining plan processing in this WS message.
+                if (!Enum.TryParse<PlanState>(state, ignoreCase: true, out var planState))
+                    continue;
+
+                var entry = new Plan(
+                    PlanId: id,
+                    Name: name,
+                    Description: description,
+                    State: planState,
+                    Country: country,
+                    StartDate: startdate,
+                    ConstructionTime: constructionTime,
+                    PolicyNames: policyNames,
+                    PolicyTypes: policyTypes,
+                    Layers: planLayers,
+                    MessageCount: msgCount,
+                    Votes: votes,
+                    LockedByUserId: lockedByUserId,
+                    EnergyGrids: energyGrids);
+
+                var idx = _plans.FindIndex(e => e.PlanId == id);
+                if (idx >= 0)
+                    _plans[idx] = entry;
+                else
+                    _plans.Add(entry);
             }
 
-            var lockedByUserId = ConversionUtils.GetIntProp(p, "locked");
-            var storedCount = _planMessagesByPlanId.TryGetValue(id, out var storedMessages)
-                ? storedMessages.Count : 0;
-            var payloadCount = ConversionUtils.GetNullableIntProp(p, "message_count", "messagecount", "messages") ?? 0;
-            var msgCount = Math.Max(storedCount, payloadCount);
+            // Plan data changed — any cached geometry/finalised-plan projection may now be stale.
+            ClearGeometryCaches();
+            RebuildEnergyGridRegistry();
 
-            // Use TryParse with ignoreCase so servers that send lowercase state strings
-            // (e.g. "approved", "implemented") are handled correctly. Skip plan entries
-            // with a missing or unrecognised state to prevent an exception from aborting
-            // all remaining plan processing in this WS message.
-            if (!Enum.TryParse<PlanState>(state, ignoreCase: true, out var planState))
-                continue;
-
-            var entry = new Plan(
-                PlanId: id,
-                Name: name,
-                Description: description,
-                State: planState,
-                Country: country,
-                StartDate: startdate,
-                ConstructionTime: constructionTime,
-                PolicyNames: policyNames,
-                PolicyTypes: policyTypes,
-                Layers: planLayers,
-                MessageCount: msgCount,
-                Votes: votes,
-                LockedByUserId: lockedByUserId);
-
-            var idx = _plans.FindIndex(e => e.PlanId == id);
-            if (idx >= 0)
-                _plans[idx] = entry;
-            else
-                _plans.Add(entry);
+            _plans.Sort((a, b) =>
+            {
+                var sp = a.State.CompareTo(b.State);
+                if (sp != 0) return sp;
+                var dp = a.StartDate.CompareTo(b.StartDate);
+                return dp != 0 ? dp : a.PlanId.CompareTo(b.PlanId);
+            });
         }
 
-        // Plan data changed — any cached geometry/finalised-plan projection may now be stale.
-        ClearGeometryCaches();
+        // Source output must be in place before the CEL rows are turned into Production/Wasted.
+        ApplyEnergyOutputUpdates(payload);
+        ApplyEnergySimulationUpdates(payload);
 
-        _plans.Sort((a, b) =>
-        {
-            var sp = a.State.CompareTo(b.State);
-            if (sp != 0) return sp;
-            var dp = a.StartDate.CompareTo(b.StartDate);
-            return dp != 0 ? dp : a.PlanId.CompareTo(b.PlanId);
-        });
+        // Purely client-computed (no server tick drives this), so re-derive every message; cheap
+        // no-op unless the implemented-plan set or the current month actually changed.
+        RecomputeLayerMetricsIfNeeded();
     }
 
     private void MergePlanMessages(int planId, IEnumerable<PlanMessage> incoming)
@@ -404,6 +434,18 @@ public sealed partial class GameSessionService : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Resolves the colour representing a plan's owning country/team. Country ids 1 and 2 are the
+    /// special Admin and Region Manager "teams" (not real countries), always shown in hot pink
+    /// regardless of any Country entry — same convention used by the Plans list's row indicator
+    /// and lock icon. Any other id resolves to that country's own colour, falling back to a
+    /// neutral grey if unknown.
+    /// </summary>
+    public string GetPlanCountryColor(int countryId) =>
+        countryId is 1 or 2
+            ? "#ff69b4"
+            : Countries.FirstOrDefault(c => c.Id == countryId)?.Color ?? "#6c757d";
+
     public int TotalMonths => GameEndMonth > 0 ? GameEndMonth : GameEndYear > 0 ? (GameEndYear - GameStartYear) * 12 : 0;
 
     // ── Reset (navigate home) ──────────────────────────────────────────────────
@@ -431,6 +473,8 @@ public sealed partial class GameSessionService : IAsyncDisposable
         _plans.Clear();
         _planMessagesByPlanId.Clear();
         _nextPlanMessageSequence = 1;
+        ResetEnergyState();
+        ResetLayerMetricsState();
 
         DependencyGroups  = [];
         DependencyLinks   = [];
@@ -475,6 +519,15 @@ public sealed partial class GameSessionService : IAsyncDisposable
     private readonly Dictionary<string, List<ParsedLayerGeometry>> _parsedLayerGeometryCache   = [];
     private readonly Dictionary<string, List<ParsedLayerGeometry>> _projectedGeometryCache     = [];
     private readonly Dictionary<int, PlanProjection> _finalizedPlanProjectionCache = [];
+    private PlanProjection? _implementedPlansProjectionCache;
+
+    /// <summary>
+    /// Increments every time the geometry/plan-projection caches are invalidated (see
+    /// <see cref="ClearGeometryCaches"/>). Lets map components cheaply detect that the "now"
+    /// world state (see <see cref="GetImplementedPlansProjection"/>) may have changed — e.g. a
+    /// plan just became implemented — without re-querying plan data on every WS tick.
+    /// </summary>
+    public int GeometryCacheVersion { get; private set; }
 
     /// <summary>
     /// Parses and caches layer geometry from MapLayerSnapshots.
@@ -592,24 +645,16 @@ public sealed partial class GameSessionService : IAsyncDisposable
     }
 
     /// <summary>
-    /// Returns the aggregated hide/add projection contributed by every finalised plan that started
-    /// before <paramref name="cutoffMonth"/>, across all layers those plans touch. Used to render
-    /// prior plans' world-state impact when a later plan is selected on the map.
-    /// Cached per cutoff month; invalidated whenever plan data changes (see <see cref="ApplyGameLatest"/>).
+    /// Builds the aggregated hide/add projection contributed by the given plans, across all layers
+    /// those plans touch. Shared by <see cref="GetFinalizedPlansProjection"/> (a specific plan's
+    /// time-cutoff context) and <see cref="GetImplementedPlansProjection"/> (the default "now" view).
     /// </summary>
-    public PlanProjection GetFinalizedPlansProjection(int cutoffMonth)
+    private PlanProjection BuildPlanProjection(IEnumerable<Plan> plans)
     {
-        if (_finalizedPlanProjectionCache.TryGetValue(cutoffMonth, out var cached))
-            return cached;
-
         var hidden = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
         var added  = new List<PlanProjectionFeature>();
 
-        var relevantPlans = _plans
-            .Where(p => p.StartDate < cutoffMonth && Utils.PlanCalculations.PlanStates.IsFinalisedPlanState(p.State))
-            .OrderBy(p => p.StartDate).ThenBy(p => p.PlanId);
-
-        foreach (var plan in relevantPlans)
+        foreach (var plan in plans)
         {
             foreach (var planLayer in plan.Layers)
             {
@@ -634,8 +679,50 @@ public sealed partial class GameSessionService : IAsyncDisposable
             }
         }
 
-        var projection = new PlanProjection(hidden, added);
+        return new PlanProjection(hidden, added);
+    }
+
+    /// <summary>
+    /// Returns the aggregated hide/add projection contributed by every finalised plan that started
+    /// before <paramref name="cutoffMonth"/>, across all layers those plans touch. Used to render
+    /// prior plans' world-state impact when a later plan is selected on the map.
+    /// Cached per cutoff month; invalidated whenever plan data changes (see <see cref="ApplyGameLatest"/>).
+    /// </summary>
+    public PlanProjection GetFinalizedPlansProjection(int cutoffMonth)
+    {
+        if (_finalizedPlanProjectionCache.TryGetValue(cutoffMonth, out var cached))
+            return cached;
+
+        var relevantPlans = _plans
+            .Where(p => p.StartDate < cutoffMonth && Utils.PlanCalculations.PlanStates.IsFinalisedPlanState(p.State))
+            .OrderBy(p => p.StartDate).ThenBy(p => p.PlanId);
+
+        var projection = BuildPlanProjection(relevantPlans);
         _finalizedPlanProjectionCache[cutoffMonth] = projection;
+        return projection;
+    }
+
+    /// <summary>
+    /// Returns the aggregated hide/add projection contributed by every already-IMPLEMENTED plan —
+    /// i.e. the "now" world state. Server-side geometry storage keeps every plan's contributions
+    /// separate forever (by design, so any point in time can be reconstructed), so the client is
+    /// responsible for merging implemented plans' geometry onto the default (no plan selected) map
+    /// view, the same way it already merges prior plans' geometry when viewing a later plan via
+    /// <see cref="GetFinalizedPlansProjection"/>. This covers starting plans implemented at the end
+    /// of the Setup phase just as much as plans implemented later during the simulation.
+    /// Cached as a single snapshot; invalidated whenever plan data changes (see <see cref="ClearGeometryCaches"/>).
+    /// </summary>
+    public PlanProjection GetImplementedPlansProjection()
+    {
+        if (_implementedPlansProjectionCache is { } cached)
+            return cached;
+
+        var relevantPlans = _plans
+            .Where(p => p.State == PlanState.IMPLEMENTED)
+            .OrderBy(p => p.StartDate).ThenBy(p => p.PlanId);
+
+        var projection = BuildPlanProjection(relevantPlans);
+        _implementedPlansProjectionCache = projection;
         return projection;
     }
 
@@ -645,6 +732,8 @@ public sealed partial class GameSessionService : IAsyncDisposable
         _parsedLayerGeometryCache.Clear();
         _projectedGeometryCache.Clear();
         _finalizedPlanProjectionCache.Clear();
+        _implementedPlansProjectionCache = null;
+        GeometryCacheVersion++;
     }
 
     // ── Disposal ───────────────────────────────────────────────────────────────

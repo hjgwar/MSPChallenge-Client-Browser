@@ -7,6 +7,22 @@ namespace MSPChallenge_Client_Browser.Utils;
 
 public static partial class ConversionUtils
 {
+    /// <summary>
+    /// Turns a server hex colour into one CSS/SVG understands. The server may send "0xRRGGBB" (a
+    /// prefix the Unity client strips), "#RRGGBB", "RRGGBB", or the 8-digit forms with alpha. Anything
+    /// that isn't 6 or 8 hex digits is returned as null so callers can fall back to a default.
+    /// </summary>
+    public static string? NormalizeHexColor(string? color)
+    {
+        if (string.IsNullOrWhiteSpace(color)) return null;
+
+        var hex = color.Trim();
+        if (hex.StartsWith("0x", StringComparison.OrdinalIgnoreCase)) hex = hex[2..];
+        else if (hex.StartsWith('#')) hex = hex[1..];
+
+        return hex.Length is 6 or 8 && hex.All(Uri.IsHexDigit) ? $"#{hex}" : null;
+    }
+
     public static string GameStateLabel(string state) => state.ToLowerInvariant() switch
     {
         "pause"       => "Paused",
@@ -77,6 +93,22 @@ public static partial class ConversionUtils
             if (prop.Value.ValueKind == JsonValueKind.Number) return prop.Value.GetInt32();
             if (prop.Value.ValueKind == JsonValueKind.String &&
                 int.TryParse(prop.Value.GetString(), out var v)) return v;
+        }
+        return 0;
+    }
+
+    /// <summary>
+    /// Gets a double property from a JSON element by name (case-insensitive).
+    /// Returns 0 if the property is not found or cannot be parsed.
+    /// </summary>
+    public static double GetDoubleProp(JsonElement el, string name)
+    {
+        foreach (var prop in el.EnumerateObject())
+        {
+            if (!string.Equals(prop.Name, name, StringComparison.OrdinalIgnoreCase)) continue;
+            if (prop.Value.ValueKind == JsonValueKind.Number) return prop.Value.GetDouble();
+            if (prop.Value.ValueKind == JsonValueKind.String &&
+                double.TryParse(prop.Value.GetString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var v)) return v;
         }
         return 0;
     }

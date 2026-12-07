@@ -1,0 +1,24 @@
+@* Plan-implementation marker pick list: shown by KpiWidget/PlanTimelineWidget instead of
+   navigating straight away when a marker covers more than one plan implemented the same month. *@
+@if (IsOpen)
+{
+    <div class="kpi-plan-marker-backdrop" @onclick="OnClose"></div>
+    <div class="kpi-plan-marker-popup" style="@Style">
+        <div class="kpi-plan-marker-popup-hdr">Plans implemented this month</div>
+        @foreach (var (planId, name, color) in Plans)
+        {
+            <button type="button" class="kpi-plan-marker-item" @onclick="@(() => OnSelect.InvokeAsync(planId))">
+                <span class="user-dot" style="background:@color"></span>
+                <span>@name</span>
+            </button>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public List<(int PlanId, string Name, string Color)> Plans { get; set; } = [];
+    [Parameter] public string Style { get; set; } = "";
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<int> OnSelect { get; set; }
+}

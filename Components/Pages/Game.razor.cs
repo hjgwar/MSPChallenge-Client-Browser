@@ -1,6 +1,5 @@
 ﻿using System.Text.Json;
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.JSInterop;
 using MSPChallenge_Client_Browser.Components.Pages.GameComponents;
 using MSPChallenge_Client_Browser.Models;
@@ -17,6 +16,7 @@ public partial class Game : IAsyncDisposable
     [Inject] WebSocketService WsService { get; set; } = null!;
     [Inject] GameSessionService GameSessionService { get; set; } = null!;
     [Inject] GameUIStateService GameUIStateService { get; set; } = null!;
+    [Inject] IJSRuntime JS { get; set; } = default!;
 
     public SideBarPanelControl SideBarPanelController { get; set; } = null!;
     public GameTimeView GameTimeViewer { get; set; } = null!;
@@ -118,7 +118,10 @@ public partial class Game : IAsyncDisposable
             return;
 
         // Capture cold-start status before async work so warm returns can skip map refit.
-        var isColdStart = _isLoading;
+        // GameSessionService.IsGameDataLoaded is circuit-scoped and survives navigation away
+        // from /game, unlike _isLoading (an instance field on this freshly-created component),
+        // so it's the only reliable signal for "has this circuit already loaded game data".
+        var isColdStart = !GameSessionService.IsGameDataLoaded;
 
         // Wait for MapViewPort to import map.js in its own OnAfterRenderAsync.
         await Map.WhenReady;
@@ -149,11 +152,14 @@ public partial class Game : IAsyncDisposable
         await InvokeAsync(StateHasChanged);
 
         if (_isLoading)
-            await HideLoadingAsync();
+            //await HideLoadingAsync();
 
         _dotNetRef = DotNetObjectReference.Create(this);
         await _mapModule.InvokeVoidAsync("registerClickHandler", _dotNetRef);
         await _mapModule.InvokeVoidAsync("initLegendDrag", _dotNetRef);
+        
+        var tourModule = await JS.InvokeAsync<IJSObjectReference>("import", "/js/tour.js");
+        await tourModule.InvokeVoidAsync("continueTutorial");
     }
 
     private async Task HideLoadingAsync()
@@ -221,6 +227,12 @@ public partial class Game : IAsyncDisposable
         if (Map is not null)
         {
             await Map.SyncZIndicesAsync();
+
+            // Default view: merge every already-implemented plan's geometry onto the layers just
+            // materialized, so it's visible by default without selecting each plan (unless a plan
+            // is already selected on a warm return, in which case PlanDetails applies its own view).
+            if (GameUIStateService.SelectedPlanId is not > 0)
+                await Map.ApplyDefaultWorldProjectionAsync();
         }
 
         if (fitToPlayArea && baseLayer is not null)

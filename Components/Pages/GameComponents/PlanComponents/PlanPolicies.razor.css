@@ -1,0 +1,59 @@
+.plan-detail-info-row,
+.plan-detail-item-row {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: #dee2e6;
+    line-height: 1.35;
+}
+
+.plan-detail-icon {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+    color: #adb5bd;
+}
+
+/* Wrapper giving the absolute-positioned picker panel a position:relative anchor */
+.plan-detail-policy-row {
+    position: relative;
+    overflow: visible;
+}
+
+/* Picker panel (rendered by the nested PlanPanelPolicyPicker component) anchored
+   to this row, growing upward instead of the default downward placement */
+.plan-detail-policy-row ::deep .plan-message-panel {
+    top: auto;
+    bottom: 0;
+}
+
+.plan-detail-policy-row ::deep .plan-message-panel::after {
+    top: auto;
+    bottom: 0.8rem;
+}
+
+.plan-edit-add-btn {
+    display: block;
+    width: 100%;
+    margin-top: 0.3rem;
+    padding: 0.3rem 0.5rem;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 0.3rem;
+    color: #ced4da;
+    font-family: inherit;
+    text-align: center;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s;
+}
+
+.plan-edit-add-btn:hover:not(:disabled) {
+    background: rgba(255,255,255,0.1);
+    border-color: rgba(255,255,255,0.25);
+    color: #f8f9fa;
+}
+
+.plan-edit-add-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+}

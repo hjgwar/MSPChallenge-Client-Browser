@@ -34,6 +34,12 @@ public sealed class Layer
     public string EditingType { get; init; } = "";
 
     public bool IsMultiType => EditingType.Equals("multitype", StringComparison.OrdinalIgnoreCase);
+
+    // From "layer_green": true marks a layer as green-energy infrastructure regardless of its own
+    // Category/Subcategory (e.g. an energy cable filed under "cables_&_pipelines" instead of
+    // "energy"). Used to assign layers to the Energy tab's layer-metric KPI widgets — see
+    // GameSessionService.LayerMetrics.cs.
+    public bool IsGreenEnergy { get; init; }
 }
 
 public sealed record TypeDef(string Label, string Color, string? MediaUrl = null, string Approval = "NotDependent");

@@ -1,0 +1,237 @@
+/* Plan detail panel */
+.plan-detail-panel {
+    background: transparent; /* ::before provides background + blur */
+    backdrop-filter: none;     /* ::before handles blur; don't create backdrop root here */
+    -webkit-backdrop-filter: none;
+    border: none;              /* visual chrome comes from ::before */
+    box-shadow: none;
+    position: relative;
+    isolation: isolate;      /* stacking context without backdrop root */
+    pointer-events: none;    /* pass map pan/zoom events through the panel body */
+    overflow: visible;
+    max-height: 80vh;
+}
+
+/* Blurred background layer — sits behind all content but does NOT make
+   plan-detail-panel a backdrop root, so child panels blur the map correctly. */
+.plan-detail-panel::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgba(33, 37, 41, 0.65);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    border-radius: 0.5rem;
+    z-index: -1;
+    pointer-events: none;
+}
+
+/* Restore pointer events for all interactive content inside the panel, including
+   content rendered by nested Plan* sub-components. ::deep is required here: a
+   plain descendant selector only matches elements PlanDetails.razor renders
+   itself, which would leave every nested component (inputs, selects, popups)
+   unclickable since they inherit pointer-events:none from .plan-detail-panel. */
+.plan-detail-panel ::deep button,
+.plan-detail-panel ::deep input,
+.plan-detail-panel ::deep select,
+.plan-detail-panel ::deep textarea,
+.plan-detail-panel ::deep summary,
+.plan-detail-panel ::deep .plan-detail-action-row,
+.plan-detail-panel ::deep .plan-detail-state-row,
+.plan-detail-panel ::deep .plan-message-panel {
+    pointer-events: auto;
+}
+
+.plan-detail-panel-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    padding: 0.4rem 0.55rem 0.3rem 0.75rem;
+    border-bottom: 1px solid rgba(255,255,255,0.12);
+    border-radius: 0.5rem 0.5rem 0 0;
+    flex-shrink: 0;
+}
+
+.plan-detail-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.4rem;
+    padding: 0.5rem 0.55rem 0.5rem 0.75rem;
+    border-bottom: 1px solid rgba(255,255,255,0.10);
+    flex-shrink: 0;
+}
+
+.plan-detail-header-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+
+.plan-detail-header .user-dot {
+    align-self: flex-start;
+    margin-top: 3px;
+}
+
+.plan-detail-section {
+    border-bottom: 1px solid rgba(255,255,255,0.07);
+    overflow: hidden;
+}
+
+.plan-detail-section--communication {
+    overflow: visible;
+}
+
+.plan-detail-section:last-of-type {
+    border-bottom: none;
+}
+
+.plan-detail-section-hdr {
+    display: flex;
+    align-items: center;
+    padding: 0.32rem 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: #adb5bd;
+    background: rgba(255,255,255,0.055);
+    cursor: pointer;
+    user-select: none;
+    list-style: none;
+    gap: 0.3rem;
+}
+
+.plan-detail-section-hdr::-webkit-details-marker { 
+    display: none; 
+}
+
+.plan-detail-section-hdr::before {
+    content: '\25BC';
+    transition: transform 0.15s;
+}
+
+.plan-detail-section[open] > .plan-detail-section-hdr::before {
+    transform: rotate(0deg);
+}
+
+.plan-detail-section:not([open]) > .plan-detail-section-hdr::before {
+    transform: rotate(-90deg);
+}
+
+.plan-detail-section-body {
+    padding: 0.35rem 0.75rem 0.4rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.28rem;
+}
+
+/* Plan state section must stay visible so the state picker popup can escape its bounds */
+.plan-detail-section--state {
+    overflow: visible;
+}
+
+.plan-detail-panel > .plan-edit-btn {
+    display: block;
+    width: calc(100% - 1.5rem);
+    margin: 0.55rem 0.75rem;
+    padding: 0.45rem 0;
+    background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 0.35rem;
+    color: #dee2e6;
+    font-weight: 500;
+    cursor: pointer;
+    text-align: center;
+    transition: background 0.15s, border-color 0.15s;
+    flex-shrink: 0;
+}
+
+.plan-detail-panel > .plan-edit-btn:hover {
+    background: rgba(255,255,255,0.13);
+    border-color: rgba(255,255,255,0.28);
+    color: #f8f9fa;
+}
+
+.plan-detail-scroll {
+    flex: 1;
+    overflow-x: visible;
+    /*
+     * The margin-left + padding-left trick extends the overflow clipping rect
+     * 340 px to the left so absolutely-positioned side panels (chat, approval,
+     * issues, policy picker) that appear to the left of the detail panel are
+     * not clipped by this scroll container.
+     */
+    margin-left: -340px;
+    padding-left: 340px;
+    width: calc(100% + 340px);
+    box-sizing: border-box;
+}
+
+/* Error / status messages */
+.plan-edit-error {
+    margin: 0.3rem 0.75rem 0;
+    color: #ff8080;
+}
+
+.plan-edit-status {
+    margin: 0.3rem 0.75rem 0;
+    color: #adb5bd;
+    text-align: center;
+}
+
+/* Cancel / Accept footer */
+.plan-edit-footer {
+    display: flex;
+    gap: 0.5rem;
+    padding: 0.55rem 0.75rem;
+    flex-shrink: 0;
+}
+
+.plan-edit-footer-btn {
+    flex: 1;
+    padding: 0.4rem 0;
+    border-radius: 0.35rem;
+    font-family: inherit;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s;
+}
+
+.plan-edit-footer-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.plan-edit-footer-btn--cancel {
+    background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(255,255,255,0.18);
+    color: #dee2e6;
+}
+
+.plan-edit-footer-btn--cancel:hover:not(:disabled) {
+    background: rgba(255,255,255,0.13);
+    border-color: rgba(255,255,255,0.28);
+    color: #f8f9fa;
+}
+
+.plan-edit-footer-btn--accept {
+    background: rgba(40,167,69,0.2);
+    border: 1px solid rgba(40,167,69,0.35);
+    color: #69db7c;
+}
+
+.plan-edit-footer-btn--accept:hover:not(:disabled) {
+    background: rgba(40,167,69,0.35);
+    border-color: rgba(40,167,69,0.5);
+}
+
+/* The policies section must not clip its side-panel when picker is open */
+.plan-detail-section--policies-picker {
+    overflow: visible;
+}
+
+.plan-detail-section--layers-picker {
+    overflow: visible;
+}
