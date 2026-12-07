@@ -9,8 +9,57 @@
 .kpi-country-selector {
     display:      flex;
     align-items:  center;
-    gap:          0.4rem;
+    gap:          0.5rem;
     padding:      0.5rem 0.75rem;
+}
+
+.kpi-country-selector > label {
+    color:     var(--ui-text-secondary);
+    font-size: var(--font-size-small);
+}
+
+/*
+ * Styled to match the "All bars"/"Stacked" pill buttons on the KPI widgets themselves (see
+ * KpiWidgetComponents/KpiWidget.razor.css) rather than looking like a bare, inconsistent browser
+ * default <select>. The pill chrome (background/padding/radius) lives on the wrapper span because
+ * a <select>'s fixed content model can't host a ::after chevron of its own; the select is made
+ * visually transparent (appearance: none, no border/background) and just provides the text +
+ * native dropdown behaviour, matching the "button containing text + chevron" structure used
+ * elsewhere rather than duplicating that chevron trick as a pseudo-element here.
+ */
+.kpi-country-select-wrap {
+    display:       inline-flex;
+    align-items:   center;
+    gap:           0.5rem;
+    padding:       0.15rem 0.7rem;
+    border-radius: 1rem;
+    background:    var(--glass-bg-title);
+    color:         var(--ui-text-title);
+    cursor:        pointer;
+}
+
+.kpi-country-select {
+    appearance:          none;
+    -webkit-appearance:  none;
+    font:                inherit;
+    border:              none;
+    background:          transparent;
+    color:               inherit;
+    cursor:              pointer;
+    padding:             0;
+}
+
+.kpi-country-select:focus-visible {
+    outline: 1px solid var(--ui-text-title);
+}
+
+.kpi-country-select-chevron {
+    width:         0.4em;
+    height:        0.4em;
+    flex-shrink:   0;
+    border-right:  2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform:     translateY(-0.1em) rotate(45deg);
 }
 
 /* No negative z-index: that would put this layer behind the layout's <main>/<article>,
@@ -23,8 +72,40 @@
 }
 
 .kpi-dashboard {
-    min-height:      100%;
+    position:   relative; /* containing block for the ::before blur layer below */
+    min-height: 100%;
+}
+
+/*
+ * The blur lives on a non-participating ::before pseudo-element rather than directly on
+ * .kpi-dashboard: a backdrop-filter/filter on an element makes that element the containing block
+ * for its position:fixed descendants (per spec), instead of the viewport. Widgets' fixed-position
+ * popups (e.g. KpiWidget's series filter) compute their position from the button's true
+ * viewport-relative rect, so if .kpi-dashboard itself carried the filter, those popups would end up
+ * placed relative to .kpi-dashboard's own (scrolled-away) box instead of the viewport — appearing
+ * increasingly far off the intended spot the further down the page the player has scrolled. A
+ * pseudo-element's filter only affects its own (non-existent) descendants, not its host's, so this
+ * produces the identical visual blur without trapping anything.
+ *
+ * z-index: -1 is required here: a position:absolute box with the default z-index:auto still
+ * paints *above* ordinary non-positioned content regardless of source order (per the CSS painting
+ * order — positioned descendants are a later paint step than in-flow static ones). Without this,
+ * the blur pseudo-element painted over the (non-positioned) tab buttons above the widget grid,
+ * blurring them, while the widgets themselves stayed sharp only because .panel already sets
+ * position:relative, putting them in the same (later) paint step as this pseudo-element. The
+ * negative z-index pushes the pseudo behind *all* of .kpi-dashboard's real content — positioned or
+ * not — leaving only the backdrop-filtered splash image behind it blurred, as intended. (This
+ * doesn't revive the "no negative z-index" concern noted on .kpi-dashboard-bg below: that warning
+ * is about the outer fixed full-page layer losing click capture to the app's own <main>/<article>;
+ * this z-index is scoped to .kpi-dashboard's own stacking context, several levels further in.)
+ */
+.kpi-dashboard::before {
+    content:         "";
+    position:        absolute;
+    inset:           0;
+    z-index:         -1;
     backdrop-filter: blur(10px);
+    pointer-events:  none;
 }
 
 .kpi-back-btn {

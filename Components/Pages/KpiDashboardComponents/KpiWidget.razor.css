@@ -167,17 +167,22 @@
     cursor:        pointer;
 }
 
-/* Stacked/Averaged toggle: like the bar filter, it changes which data the chart draws, so it shares the row */
+/* Stacked/Averaged toggle: same rounded "pill" look as the bar filter button, since it shares the
+   row and also changes which data the chart draws — a plain checkbox+label looked inconsistent. */
 .kpi-widget-combine {
-    display:     flex;
-    align-items: center;
-    gap:         0.35rem;
-    flex-shrink: 0;
-    white-space: nowrap;
-    cursor:      pointer;
-    color:       var(--ui-text-secondary);
-    font-size:   var(--font-size-small);
+    display:       flex;
+    align-items:   center;
+    gap:           0.5rem;
+    flex-shrink:   0;
+    white-space:   nowrap;
+    padding:       0.15rem 0.7rem;
+    border-radius: 1rem;
+    background:    var(--glass-bg-title);
+    color:         var(--ui-text-title);
+    cursor:        pointer;
 }
+
+.kpi-widget-combine input { accent-color: var(--ui-text-title); }
 
 .kpi-series-filter-chevron {
     width:        0.4em;

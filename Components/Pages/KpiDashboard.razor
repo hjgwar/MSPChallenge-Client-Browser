@@ -34,14 +34,17 @@ else
             {
                 <div class="kpi-country-selector">
                     <label for="kpi-country-select">Country:</label>
-                    <select id="kpi-country-select" value="@SelectedCountryIdString" @onchange="OnCountryChanged">
-                        <option value="own">@OwnCountryName (you)</option>
-                        <option value="all">All countries</option>
-                        @foreach (var country in GameState.Countries.Where(c => c.Id != OwnCountryId))
-                        {
-                            <option value="@country.Id">@country.Name</option>
-                        }
-                    </select>
+                    <span class="kpi-country-select-wrap">
+                        <select id="kpi-country-select" class="kpi-country-select" value="@SelectedCountryIdString" @onchange="OnCountryChanged">
+                            <option value="own">@OwnCountryName (you)</option>
+                            <option value="all">All countries</option>
+                            @foreach (var country in GameState.Countries.Where(c => c.Id != OwnCountryId))
+                            {
+                                <option value="@country.Id">@country.Name</option>
+                            }
+                        </select>
+                        <span class="kpi-country-select-chevron"></span>
+                    </span>
                 </div>
             }
 

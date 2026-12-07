@@ -387,6 +387,10 @@ public sealed partial class GameSessionService : IAsyncDisposable
         // Source output must be in place before the CEL rows are turned into Production/Wasted.
         ApplyEnergyOutputUpdates(payload);
         ApplyEnergySimulationUpdates(payload);
+
+        // Purely client-computed (no server tick drives this), so re-derive every message; cheap
+        // no-op unless the implemented-plan set or the current month actually changed.
+        RecomputeLayerMetricsIfNeeded();
     }
 
     private void MergePlanMessages(int planId, IEnumerable<PlanMessage> incoming)
@@ -470,6 +474,7 @@ public sealed partial class GameSessionService : IAsyncDisposable
         _planMessagesByPlanId.Clear();
         _nextPlanMessageSequence = 1;
         ResetEnergyState();
+        ResetLayerMetricsState();
 
         DependencyGroups  = [];
         DependencyLinks   = [];

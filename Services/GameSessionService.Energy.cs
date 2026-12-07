@@ -142,13 +142,18 @@ public sealed partial class GameSessionService
 
         EnsureEnergyCategories();
         // Production/Wasted are credited to source countries, which can differ from the countries
-        // a grid delivers to, so every category gets the union as its set of series.
+        // a grid delivers to, so every CEL category gets the union as its set of series. Filtered to
+        // OwningSimulationType == CEL rather than "every category in EnergyKpiCategories": that list
+        // also holds the client-computed layer-metric categories (point/line/polygon counts — see
+        // GameSessionService.LayerMetrics.cs), whose series are one-per-layer, not one-per-country,
+        // and must not get a bogus "country" series injected here.
         var countryIds = _energyGridRegistry.Values
             .SelectMany(g => g.Countries.Select(c => c.CountryId)
                 .Concat(g.SourceGeometryIds.Where(_energyGeometryCountry.ContainsKey).Select(id => _energyGeometryCountry[id])))
             .Distinct();
+        var celCategories = EnergyKpiCategories.Where(c => c.OwningSimulationType == CelSimulationType).ToList();
         foreach (var countryId in countryIds)
-            foreach (var category in EnergyKpiCategories)
+            foreach (var category in celCategories)
                 category.GetOrAddValue(BuildEnergyCountryValueDefinition(countryId));
     }
 
