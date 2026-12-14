@@ -1,10 +1,13 @@
 @inherits GameComponentBase
 @using MSPChallenge_Client_Browser.Components.Pages.GameComponents.PlanComponents
+@using MSPChallenge_Client_Browser.Components.Icons
 <ConfirmDialog @ref="cancelDialog" />
 <div class="panel plan-detail-panel">
-    <div class="panel-title plan-detail-panel-title">
+    <div class="panel-title">
         @(GameUIStateService.EditMode ? "Edit Plan" : "Active Plan")
-        <button class="panel-close-btn" title="Close" @onclick="@(async () => await ClosePlanDetailAsync())">&#10005;</button>
+        <button class="panel-close-btn" title="Close" @onclick="@(async () => await ClosePlanDetailAsync())">
+            <CancelIcon Width="18" Height="18"/>    
+        </button>
     </div>
     <div class="plan-detail-header">
         <span class="user-dot" style="background:@_detailDotColour;flex-shrink:0" title="@_detailCountryName"></span>

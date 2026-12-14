@@ -15,7 +15,7 @@
                             @if (IsEraEditable(eraIndex) && _eraTimeEditing[eraIndex])
                             {
                                 <input type="text" 
-                                        class="time-manager-time-input"
+                                        class="form-control form-control-sm"
                                         value="@_eraTimeInputs[eraIndex]"
                                         @onchange="@(e => OnEraTimeInputChange(eraIndex, e))"
                                         @onblur="@(() => OnEraTimeBlur(eraIndex))"

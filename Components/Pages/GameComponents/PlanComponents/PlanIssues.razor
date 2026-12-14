@@ -1,16 +1,13 @@
 @inherits GameComponentBase
 @using MSPChallenge_Client_Browser.Components.Pages.GameComponents.PlanComponents.PlanPanelComponents
-<div class="plan-detail-issues-row">
+@using MSPChallenge_Client_Browser.Components.Icons
+<div class="position-relative overflow-visible pe-auto">
     @if (_planIssuesOpen)
     {
         <PlanPanelIssues Map="@Map" SelectedPlanIssues="@SelectedPlanIssues" OnClose="@TogglePlanIssuesPanel"/>
     }
-    <button class="plan-detail-action-row" @onclick="TogglePlanIssuesPanel">
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" xmlns="http://www.w3.org/2000/svg" class="plan-detail-icon">
-            <path d="M8 2L1.5 13.5h13L8 2z"/>
-            <line x1="8" y1="6.5" x2="8" y2="9.5"/>
-            <circle cx="8" cy="11.5" r="0.6" fill="currentColor"/>
-        </svg>
+    <button class="link-light link-opacity-75 link-opacity-100-hover d-flex align-items-center gap-2 w-100 bg-transparent border-0 p-0 text-start lh-sm" type="button" @onclick="TogglePlanIssuesPanel">
+        <WarningIcon />
         @if (SelectedPlanIssueCount == 0)
         {
             <span>No issues</span>

@@ -1,44 +1,7 @@
 /* Plan detail panel */
 .plan-detail-panel {
-    background: transparent; /* ::before provides background + blur */
-    backdrop-filter: none;     /* ::before handles blur; don't create backdrop root here */
-    -webkit-backdrop-filter: none;
-    border: none;              /* visual chrome comes from ::before */
-    box-shadow: none;
-    position: relative;
-    isolation: isolate;      /* stacking context without backdrop root */
-    pointer-events: none;    /* pass map pan/zoom events through the panel body */
-    overflow: visible;
+    overflow:   visible; /* allow child side-panels to protrude left */
     max-height: 80vh;
-}
-
-/* Blurred background layer — sits behind all content but does NOT make
-   plan-detail-panel a backdrop root, so child panels blur the map correctly. */
-.plan-detail-panel::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: rgba(33, 37, 41, 0.65);
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
-    border-radius: 0.5rem;
-    z-index: -1;
-    pointer-events: none;
-}
-
-/* Restore pointer events for all interactive content inside the panel, including
-   content rendered by nested Plan* sub-components. ::deep is required here: a
-   plain descendant selector only matches elements PlanDetails.razor renders
-   itself, which would leave every nested component (inputs, selects, popups)
-   unclickable since they inherit pointer-events:none from .plan-detail-panel. */
-.plan-detail-panel ::deep button,
-.plan-detail-panel ::deep input,
-.plan-detail-panel ::deep select,
-.plan-detail-panel ::deep textarea,
-.plan-detail-panel ::deep summary,
-.plan-detail-panel ::deep .plan-detail-action-row,
-.plan-detail-panel ::deep .plan-detail-state-row,
-.plan-detail-panel ::deep .plan-message-panel {
     pointer-events: auto;
 }
 
@@ -161,12 +124,18 @@
      * The margin-left + padding-left trick extends the overflow clipping rect
      * 340 px to the left so absolutely-positioned side panels (chat, approval,
      * issues, policy picker) that appear to the left of the detail panel are
-     * not clipped by this scroll container.
+     * not clipped by this scroll container. Keep the extended strip click-through
+     * to the map while keeping section children interactive.
      */
     margin-left: -340px;
     padding-left: 340px;
     width: calc(100% + 340px);
     box-sizing: border-box;
+    pointer-events: none;
+}
+
+.plan-detail-scroll > * {
+    pointer-events: auto;
 }
 
 /* Error / status messages */

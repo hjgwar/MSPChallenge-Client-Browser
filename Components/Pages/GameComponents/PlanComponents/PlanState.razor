@@ -1,7 +1,8 @@
 @inherits GameComponentBase
 @using MSPChallenge_Client_Browser.Components.Pages.GameComponents.PlanComponents.PlanPanelComponents
 @using MSPChallenge_Client_Browser.Utils.PlanCalculations
-<div class="plan-detail-state-row">
+@using MSPChallenge_Client_Browser.Components.Icons
+<div class="position-relative overflow-visible pe-auto">
     @if (_planStateOpen)
     {
         <PlanPanelState SelectedPlanIssues="SelectedPlanIssues" 
@@ -14,21 +15,15 @@
     }
     @if (CanChangeState())
     {
-        <button class="plan-detail-action-row" type="button" @onclick="TogglePlanStatePanel">
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" xmlns="http://www.w3.org/2000/svg" class="plan-detail-icon">
-                <path d="M2 4h12v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4z"/>
-                <path d="M2 4l6-2 6 2"/>
-            </svg>
+        <button class="link-light link-opacity-75 link-opacity-100-hover d-flex align-items-center gap-2 w-100 bg-transparent border-0 p-0 text-start lh-sm" type="button" @onclick="TogglePlanStatePanel">
+            <CalendarIcon />
             <span>Plan state: @PlanStates.PlanStateLabel(Plan?.State)</span>
         </button>
     }
     else
     {
-        <div class="plan-detail-info-row">
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" xmlns="http://www.w3.org/2000/svg" class="plan-detail-icon">
-                <path d="M2 4h12v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4z"/>
-                <path d="M2 4l6-2 6 2"/>
-            </svg>
+        <div class="d-flex align-items-center gap-2 text-light text-opacity-75 lh-sm">
+            <CalendarIcon />
             <span>Plan state: @PlanStates.PlanStateLabel(Plan?.State)</span>
         </div>
     }

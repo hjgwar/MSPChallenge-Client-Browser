@@ -8,60 +8,16 @@
 
 .kpi-country-selector {
     display:      flex;
-    align-items:  center;
+    align-items:  baseline;
     gap:          0.5rem;
     padding:      0.5rem 0.75rem;
 }
 
 .kpi-country-selector > label {
     color:     var(--ui-text-secondary);
-    font-size: var(--font-size-small);
 }
 
-/*
- * Styled to match the "All bars"/"Stacked" pill buttons on the KPI widgets themselves (see
- * KpiWidgetComponents/KpiWidget.razor.css) rather than looking like a bare, inconsistent browser
- * default <select>. The pill chrome (background/padding/radius) lives on the wrapper span because
- * a <select>'s fixed content model can't host a ::after chevron of its own; the select is made
- * visually transparent (appearance: none, no border/background) and just provides the text +
- * native dropdown behaviour, matching the "button containing text + chevron" structure used
- * elsewhere rather than duplicating that chevron trick as a pseudo-element here.
- */
-.kpi-country-select-wrap {
-    display:       inline-flex;
-    align-items:   center;
-    gap:           0.5rem;
-    padding:       0.15rem 0.7rem;
-    border-radius: 1rem;
-    background:    var(--glass-bg-title);
-    color:         var(--ui-text-title);
-    cursor:        pointer;
-}
-
-.kpi-country-select {
-    appearance:          none;
-    -webkit-appearance:  none;
-    font:                inherit;
-    border:              none;
-    background:          transparent;
-    color:               inherit;
-    cursor:              pointer;
-    padding:             0;
-}
-
-.kpi-country-select:focus-visible {
-    outline: 1px solid var(--ui-text-title);
-}
-
-.kpi-country-select-chevron {
-    width:         0.4em;
-    height:        0.4em;
-    flex-shrink:   0;
-    border-right:  2px solid currentColor;
-    border-bottom: 2px solid currentColor;
-    transform:     translateY(-0.1em) rotate(45deg);
-}
-
+ 
 /* No negative z-index: that would put this layer behind the layout's <main>/<article>,
    which would then swallow every click. */
 .kpi-dashboard-bg {

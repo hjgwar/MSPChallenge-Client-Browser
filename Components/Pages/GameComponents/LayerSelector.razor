@@ -6,7 +6,7 @@
         <button class="panel-close-btn" title="Close" @onclick="OnCloseThisPanel">&#10005;</button>
     </div>
     <div class="panel-content layer-panel-content">
-    <input class="layer-search" type="search" placeholder="Search layers…" @bind="_layerSearch" @bind:event="oninput" />
+    <input class="form-control form-control-sm" type="search" placeholder="Search layers…" @bind="_layerSearch" @bind:event="oninput" />
     @foreach (IGrouping<string, Layer> cat in GameSessionService.LayerEntries
         .Where(e => !e.IsBaseLayer && e.IsToggleable &&
             (string.IsNullOrWhiteSpace(_layerSearch) ||

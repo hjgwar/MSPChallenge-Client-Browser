@@ -1,13 +1,13 @@
 ﻿@using System.Globalization;
 @inherits GameComponentBase
 <div class="panel plan-detail-panel">
-    <div class="panel-title plan-detail-panel-title">
+    <div class="panel-title">
         New Plan <button class="panel-close-btn" title="Close" @onclick="ClosePanel">&#10005;</button>
     </div>
     <div class="plan-detail-header">
         <div class="plan-detail-header-body">
-            <input class="plan-edit-input" type="text" placeholder="Plan name" @bind="_createPlanName" disabled="@_createPlanSaving" />
-            <input class="plan-edit-input" type="text" placeholder="Description (optional)" @bind="_createPlanDescription" disabled="@_createPlanSaving" />
+            <input class="form-control form-control-sm" type="text" placeholder="Plan name" @bind="_createPlanName" disabled="@_createPlanSaving" />
+            <input class="form-control form-control-sm" type="text" placeholder="Description (optional)" @bind="_createPlanDescription" disabled="@_createPlanSaving" />
         </div>
     </div>
     <div class="plan-detail-scroll">
@@ -21,13 +21,13 @@
                     </svg>
                     <div class="plan-edit-date-wrapper">
                         <div class="plan-edit-date-row">
-                            <select class="plan-edit-select @(!CreatePlanStartDateValid ? "plan-edit-select--invalid" : "")" @bind="_createPlanStartMonth" disabled="@_createPlanSaving">
+                            <select class="form-select form-select-sm @(!CreatePlanStartDateValid ? "text-danger" : "")" @bind="_createPlanStartMonth" disabled="@_createPlanSaving">
                                 @for (int m = 1; m <= 12; m++)
                                 {
                                     <option value="@m" disabled="@CreatePlanMonthDisabled(m)">@CultureInfo.CurrentCulture.DateTimeFormat.GetMonthName(m)</option>
                                 }
                             </select>
-                            <select class="plan-edit-select @(!CreatePlanStartDateValid ? "plan-edit-select--invalid" : "")" @bind="_createPlanStartYear" disabled="@_createPlanSaving">
+                            <select class="form-select form-select-sm @(!CreatePlanStartDateValid ? "text-danger" : "")" @bind="_createPlanStartYear" disabled="@_createPlanSaving">
                                 @for (int y = CreatePlanEarliestStart.Year; y <= (GameSessionService.GameEndYear > 0 ? GameSessionService.GameEndYear : GameSessionService.GameStartYear + 30); y++)
                                 {
                                     <option value="@y">@y</option>

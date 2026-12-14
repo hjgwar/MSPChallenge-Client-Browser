@@ -25,55 +25,10 @@
     opacity: 0.7;
 }
 
-/* Plan detail panel (shell shared in spirit with PlanDetails.razor, but this
-   component renders its own markup directly — no nested Plan* components —
-   so no ::deep is needed here). */
+/* Plan creation panel */
 .plan-detail-panel {
-    background: transparent; /* ::before provides background + blur */
-    backdrop-filter: none;     /* ::before handles blur; don't create backdrop root here */
-    -webkit-backdrop-filter: none;
-    border: none;              /* visual chrome comes from ::before */
-    box-shadow: none;
-    position: relative;
-    isolation: isolate;      /* stacking context without backdrop root */
-    pointer-events: none;    /* pass map pan/zoom events through the panel body */
-    overflow: visible;
+    overflow:   visible; /* allow child pickers/popups to protrude */
     max-height: 80vh;
-}
-
-/* Blurred background layer — sits behind all content but does NOT make
-   plan-detail-panel a backdrop root, so child panels blur the map correctly. */
-.plan-detail-panel::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: rgba(33, 37, 41, 0.65);
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
-    border-radius: 0.5rem;
-    z-index: -1;
-    pointer-events: none;
-}
-
-/* Restore pointer events for interactive content inside the panel */
-.plan-detail-panel button,
-.plan-detail-panel input,
-.plan-detail-panel select,
-.plan-detail-panel textarea,
-.plan-detail-panel summary {
-    pointer-events: auto;
-}
-
-.plan-detail-panel-title {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    padding: 0.4rem 0.55rem 0.3rem 0.75rem;
-    border-bottom: 1px solid rgba(255,255,255,0.12);
-    border-radius: 0.5rem 0.5rem 0 0;
-    flex-shrink: 0;
 }
 
 .plan-detail-header {
@@ -145,29 +100,6 @@
     overflow-x: visible;
 }
 
-/* ─ Plan edit mode inputs ─ */
-.plan-edit-input {
-    width: 100%;
-    box-sizing: border-box;
-    background: rgba(255,255,255,0.07);
-    border: 1px solid rgba(255,255,255,0.18);
-    border-radius: 0.3rem;
-    color: #f8f9fa;
-    padding: 0.3rem 0.45rem;
-    font-family: inherit;
-    outline: none;
-    transition: border-color 0.12s;
-}
-
-.plan-edit-input:focus {
-    border-color: rgba(116,192,252,0.6);
-}
-
-.plan-edit-input:disabled {
-    opacity: 0.45;
-    cursor: default;
-}
-
 .plan-detail-info-row {
     display: flex;
     align-items: center;
@@ -194,39 +126,6 @@
     display: flex;
     flex-direction: column;
     gap: 0.2rem;
-}
-
-.plan-edit-select {
-    flex: 1;
-    box-sizing: border-box;
-    background: rgba(255,255,255,0.07);
-    border: 1px solid rgba(255,255,255,0.18);
-    border-radius: 0.3rem;
-    color: #f8f9fa;
-    padding: 0.28rem 0.4rem;
-    font-family: inherit;
-    outline: none;
-    cursor: pointer;
-    color-scheme: dark;
-    transition: border-color 0.12s;
-}
-
-.plan-edit-select option {
-    background: #2b2d31;
-    color: #f8f9fa;
-}
-
-.plan-edit-select:focus {
-    border-color: rgba(116,192,252,0.6);
-}
-
-.plan-edit-select:disabled {
-    opacity: 0.45;
-    cursor: default;
-}
-
-.plan-edit-select--invalid {
-    border-color: rgba(255,100,100,0.55);
 }
 
 /* Error message */

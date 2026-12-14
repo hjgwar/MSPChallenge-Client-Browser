@@ -8,27 +8,6 @@
     margin-bottom: 0.5rem;
 }
 
-.layer-search {
-    width: 100%;
-    box-sizing: border-box;
-    background: rgba(255,255,255,0.08);
-    border: 1px solid rgba(255,255,255,0.18);
-    border-radius: 0.3rem;
-    color: #f8f9fa;
-    padding: 0.2rem 0.45rem;
-    margin-bottom: 0.4rem;
-    outline: none;
-}
-
-.layer-search::placeholder {
-    font-style: italic;
-}
-
-.layer-search:focus {
-    border-color: rgba(255,255,255,0.4);
-    background: rgba(255,255,255,0.12);
-}
-
 .layer-panel-row {
     display: flex;
     align-items: center;
