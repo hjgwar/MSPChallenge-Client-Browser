@@ -1,6 +1,7 @@
 ﻿@using System.Globalization;
 @inherits GameComponentBase
-<div class="panel plan-detail-panel">
+@using MSPChallenge_Client_Browser.Components.Icons
+<div class="panel overflow-visible">
     <div class="panel-title">
         New Plan <button class="panel-close-btn" title="Close" @onclick="ClosePanel">&#10005;</button>
     </div>
@@ -15,10 +16,7 @@
             <summary class="plan-detail-section-hdr">Plan Info</summary>
             <div class="plan-detail-section-body">
                 <div class="plan-detail-info-row">
-                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" xmlns="http://www.w3.org/2000/svg" class="plan-detail-icon">
-                        <circle cx="8" cy="8" r="6.5"/>
-                        <polyline points="8,4.5 8,8 10.5,9.5"/>
-                    </svg>
+                    <ClockIcon />
                     <div class="plan-edit-date-wrapper">
                         <div class="plan-edit-date-row">
                             <select class="form-select form-select-sm @(!CreatePlanStartDateValid ? "text-danger" : "")" @bind="_createPlanStartMonth" disabled="@_createPlanSaving">

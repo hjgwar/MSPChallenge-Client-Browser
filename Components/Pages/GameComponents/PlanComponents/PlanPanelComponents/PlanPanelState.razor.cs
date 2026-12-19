@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using MSPChallenge_Client_Browser.Models;
 using MSPChallenge_Client_Browser.Services;
 using MSPChallenge_Client_Browser.Utils.PlanCalculations;
@@ -12,7 +13,15 @@ public partial class PlanPanelState
     [Parameter] public bool PlanStateSending { get; set; }
     [Parameter] public EventCallback<Models.PlanState> PlanStatePendingChanged { get; set; }
     [Parameter] public Func<Task> SetPlanStateAsync { get; set; } = null!;
-    private bool _planStateDropdownOpen;
+
+    private Task OnPlanStateSelectedAsync(ChangeEventArgs e)
+    {
+        if (e.Value is string value && Enum.TryParse(value, out Models.PlanState selected))
+        {
+            return PlanStatePendingChanged.InvokeAsync(selected);
+        }
+        return Task.CompletedTask;
+    }
 
     private IReadOnlyList<Models.PlanState> GetAvailablePlanStates(Plan? plan)
     {

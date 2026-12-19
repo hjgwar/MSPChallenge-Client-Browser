@@ -1,10 +1,4 @@
 /* Plan detail panel */
-.plan-detail-panel {
-    overflow:   visible; /* allow child side-panels to protrude left */
-    max-height: 80vh;
-    pointer-events: auto;
-}
-
 .plan-detail-panel-title {
     display: flex;
     align-items: center;

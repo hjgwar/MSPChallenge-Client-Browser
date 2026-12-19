@@ -50,27 +50,19 @@
                     disabled="@(!CanPlay)" 
                     @onclick="OnPlay"
                     title="Play">
-                <svg viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-                    <polygon points="8,5 19,12 8,19"/>
-                </svg>
+                <PlayIcon Width="20" Height="20" />
             </button>
             <button class="time-manager-control-btn" 
                     disabled="@(!CanPause)" 
                     @onclick="OnPause"
                     title="Pause">
-                <svg viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-                    <rect x="6" y="5" width="4" height="14"/>
-                    <rect x="14" y="5" width="4" height="14"/>
-                </svg>
+                <PauseIcon Width="20" Height="20" />
             </button>
             <button class="time-manager-control-btn" 
                     disabled="@(!CanFastForward)" 
                     @onclick="OnFastForward"
                     title="Fast Forward">
-                <svg viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-                    <polygon points="4,5 13,12 4,19"/>
-                    <polygon points="13,5 22,12 13,19"/>
-                </svg>
+                <FastforwardIcon Width="20" Height="20" />
             </button>
         </div>
     </div>

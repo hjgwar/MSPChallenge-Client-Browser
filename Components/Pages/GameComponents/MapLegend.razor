@@ -1,4 +1,5 @@
 ﻿@inherits GameComponentBase
+@using MSPChallenge_Client_Browser.Components.Icons
 <div class="panel legend-panel">
     <div class="panel-title legend-panel-title">
         <span style="flex:1">Legend</span>
@@ -14,14 +15,7 @@
         <div class="legend-layer" draggable="true" data-legend-idx="@idx">
             <div class="legend-layer-header">
                 <span class="legend-drag-handle" title="Drag to reorder">
-                    <svg viewBox="0 0 8 12" width="10" height="14" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-                        <circle cx="2" cy="2" r="1"/>
-                        <circle cx="6" cy="2" r="1"/>
-                        <circle cx="2" cy="6" r="1"/>
-                        <circle cx="6" cy="6" r="1"/>
-                        <circle cx="2" cy="10" r="1"/>
-                        <circle cx="6" cy="10" r="1"/>
-                    </svg>
+                    <DragHandleIcon Width="10" Height="14" />
                 </span>
                 <span class="legend-name-group">
                     <span class="legend-layer-name" title="@entry.Tooltip">@entry.DisplayName</span>

@@ -42,28 +42,19 @@
                 type="button"
                 title="@(Parent?._geometryToolCreate == true ? "Stop drawing" : "Draw new geometry")"
                 @onclick="@(async () => { if (Parent?._geometryToolCreate == true) await SetGeometryModeEditAsync(); else await SetGeometryModeCreateAsync(); })">
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" xmlns="http://www.w3.org/2000/svg">
-                <path d="M2 12.5L9 5.5l2 2-7 7H2v-2z"/>
-                <path d="M8 5.5L9.5 4l2 2-1.5 1.5"/>
-            </svg>
+            <PencilIcon Width="18" Height="18" />
             <span>Create</span>
         </button>
         <button class="geometry-tool-btn" type="button" title="Undo last action"
                 disabled="@(Parent?._drawingUndoStack.Count == 0)"
                 @onclick="UndoDrawingActionAsync">
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" xmlns="http://www.w3.org/2000/svg">
-                <path d="M3.5 5.5H10a4 4 0 1 1 0 8H6"/>
-                <polyline points="3.5,3 3.5,5.5 6,5.5"/>
-            </svg>
+            <UndoIcon Width="18" Height="18" />
             <span>Undo</span>
         </button>
         <button class="geometry-tool-btn" type="button" title="Redo last undone action"
                 disabled="@(Parent?._drawingRedoStack.Count == 0)"
                 @onclick="RedoDrawingActionAsync">
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" xmlns="http://www.w3.org/2000/svg">
-                <path d="M12.5 5.5H6a4 4 0 1 0 0 8h4"/>
-                <polyline points="12.5,3 12.5,5.5 10,5.5"/>
-            </svg>
+            <RedoIcon Width="18" Height="18" />
             <span>Redo</span>
         </button>
         @if (Parent?._geometryToolSelectedIsMarkedForDeletion == true)
@@ -71,10 +62,7 @@
             <button class="geometry-tool-btn geometry-tool-btn--success" type="button" title="Restore selected geometry from deletion"
                     disabled="@(Parent?._geometryToolSelectedFeatureId is null)"
                     @onclick="RestoreSelectedGeometryAsync">
-                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M3 8a5 5 0 1 1 2 4"/>
-                    <polyline points="1,6 3,8 5,6"/>
-                </svg>
+                <RestoreIcon Width="18" Height="18" />
                 <span>Restore</span>
             </button>
         }
@@ -83,13 +71,7 @@
             <button class="geometry-tool-btn geometry-tool-btn--danger" type="button" title="Delete selected geometry"
                     disabled="@(Parent?._geometryToolSelectedFeatureId is null)"
                     @onclick="DeleteSelectedGeometryAsync">
-                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" xmlns="http://www.w3.org/2000/svg">
-                    <polyline points="2,4 14,4"/>
-                    <path d="M6 4V2h4v2"/>
-                    <rect x="3" y="4" width="10" height="10" rx="1"/>
-                    <line x1="6" y1="7" x2="6" y2="11"/>
-                    <line x1="10" y1="7" x2="10" y2="11"/>
-                </svg>
+                <TrashcanIcon Width="18" Height="18" />
                 <span>Delete</span>
             </button>
         }

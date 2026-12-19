@@ -32,11 +32,6 @@
     flex-shrink: 0;
 }
 
-.sidebar-btn svg {
-    width: 18px;
-    height: 18px;
-}
-
 .sidebar-btn:hover {
     background: grey;
     color: white;

@@ -26,10 +26,6 @@
 }
 
 /* Plan creation panel */
-.plan-detail-panel {
-    overflow:   visible; /* allow child pickers/popups to protrude */
-    max-height: 80vh;
-}
 
 .plan-detail-header {
     display: flex;

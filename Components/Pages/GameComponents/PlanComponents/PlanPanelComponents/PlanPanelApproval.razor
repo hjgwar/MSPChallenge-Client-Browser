@@ -82,12 +82,7 @@
                                     <button class="plan-approval-why-btn" type="button"
                                             title="Why does @req.CountryName need to approve?"
                                             @onclick="@(() => ToggleApprovalReasonExpanded(req.CountryId))">
-                                        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"
-                                                xmlns="http://www.w3.org/2000/svg">
-                                            <circle cx="8" cy="8" r="6.5"/>
-                                            <line x1="8" y1="6" x2="8" y2="8.5"/>
-                                            <circle cx="8" cy="10.5" r="0.7" fill="currentColor" stroke="none"/>
-                                        </svg>
+                                        <InfoIcon />
                                     </button>
                                 }
                             </td>

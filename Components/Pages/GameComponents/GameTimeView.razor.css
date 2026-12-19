@@ -30,14 +30,6 @@
     justify-content: center;
 }
 
-.game-bar-plan-eye {
-    width: 15px;
-    height: 15px;
-    flex-shrink: 0;
-    color: #FFD700;
-    opacity: 0.9;
-}
-
 .game-bar-plan-time-label {
     font-weight: 600;
     color: #adb5bd;
@@ -98,11 +90,6 @@
     color: #adb5bd;
     display: flex;
     align-items: center;
-}
-
-.game-bar-clock svg {
-    width: 28px;
-    height: 28px;
 }
 
 .game-bar-body {

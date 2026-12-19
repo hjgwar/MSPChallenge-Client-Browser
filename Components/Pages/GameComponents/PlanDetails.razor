@@ -2,7 +2,7 @@
 @using MSPChallenge_Client_Browser.Components.Pages.GameComponents.PlanComponents
 @using MSPChallenge_Client_Browser.Components.Icons
 <ConfirmDialog @ref="cancelDialog" />
-<div class="panel plan-detail-panel">
+<div class="panel overflow-visible">
     <div class="panel-title">
         @(GameUIStateService.EditMode ? "Edit Plan" : "Active Plan")
         <button class="panel-close-btn" title="Close" @onclick="@(async () => await ClosePlanDetailAsync())">
