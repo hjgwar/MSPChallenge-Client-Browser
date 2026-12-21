@@ -1,8 +1,8 @@
-﻿@inherits GameComponentBase
+@inherits GameComponentBase
 @using MSPChallenge_Client_Browser.Components.Pages.GameComponents.PlanComponents.PlanPanelComponents
 @using MSPChallenge_Client_Browser.Components.Icons
 <CascadingValue Value="this">
-<div class="plan-detail-layers-list">
+<div class="plan-detail-layers-list d-flex flex-column gap-1 overflow-y-auto pe-auto">
     @{
         var _displayedLayers = GameUIStateService.EditMode
             ? EditPlanLayerIds
@@ -21,7 +21,7 @@
         {
             var _editLayerName  = GameSessionService.LayerEntries.FirstOrDefault(e => e.LayerId == _editLayerId)?.DisplayName ?? _editLayerId;
             bool _isGeoActive    = _geometryToolLayerId == _editLayerId;
-            <button class="plan-detail-item-row plan-detail-item-row--selectable @(_isGeoActive ? "plan-detail-item-row--active" : "")"
+            <button class="btn btn-outline-light d-flex align-items-center gap-2 w-100 text-start py-1 px-2 lh-sm @(_isGeoActive ? "active" : "")"
                     type="button" title="Open geometry tool"
                     @onclick="@(async () => await OpenGeometryToolAsync(_editLayerId))">
                 <LayersIcon />
@@ -37,14 +37,14 @@
     {
         if (_displayedLayers.Count == 0)
         {
-            <div class="plan-detail-info-row">
+            <div class="d-flex align-items-center gap-2 text-light text-opacity-75 lh-sm">
                 <LayersIcon />
                 <span>No data layers</span>
             </div>
         }
         @foreach (var lname in _displayedLayers)
         {
-            <div class="plan-detail-item-row">
+            <div class="d-flex align-items-center gap-2 text-light text-opacity-75 lh-sm">
                 <LayersIcon />
                 <span>@lname</span>
             </div>
@@ -53,7 +53,7 @@
     </div>
     @if (GameUIStateService.EditMode)
     {
-        <div class="plan-detail-layers-row">
+        <div class="position-relative overflow-visible">
             @if (_geometryToolLayerId is not null)
             {
                 <PlanPanelGeometryTool LayerId="@_geometryToolLayerId" OnClose="CloseGeometryToolAsync" />
@@ -62,7 +62,7 @@
             {
                 <PlanPanelLayerPicker SelectedLayerIds="@EditPlanLayerIds" OnToggleLayer="@ToggleEditLayerAsync" AvailableLayers="@_editableLayers" OnClose="@ToggleLayerPickerAsync" />
             }
-            <button class="plan-edit-add-btn" type="button" disabled="@EditSaving" @onclick="ToggleLayerPickerAsync">
+            <button class="btn btn-outline-secondary w-100 mt-1 py-1 px-2" type="button" disabled="@EditSaving" @onclick="ToggleLayerPickerAsync">
                 Add or remove data layers
             </button>
         </div>

@@ -1,13 +1,13 @@
-﻿@inherits GameComponentBase
+@inherits GameComponentBase
 @using MSPChallenge_Client_Browser.Components.Icons
-<div class="panel plan-message-panel plan-policy-panel">
-    <div class="panel-title plan-message-panel-header">
+<div class="panel panel-side plan-policy-panel">
+    <div class="panel-title panel-side-header">
         Policy Picker 
         <button class="panel-close-btn" type="button" title="Close" @onclick="TogglePolicyPicker">
             <CancelIcon Width="18" Height="18"/>
         </button>
     </div>
-    <div class="panel-content plan-message-panel-body plan-policy-picker-body">
+    <div class="panel-content panel-side-body plan-policy-picker-body">
         @foreach (PolicySetting policy in GameSessionService.AvailablePolicies)
         {
             var isSelected = _editPolicyTypes.Contains(policy.PolicyType);

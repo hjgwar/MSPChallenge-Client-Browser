@@ -20,8 +20,8 @@
         </div>
     </div>
     <div class="plan-detail-scroll">
-    <details class="plan-detail-section plan-detail-section--state" open>
-        <summary class="plan-detail-section-hdr">Plan Info</summary>
+    <details class="panel-collapsible-section plan-detail-section--state" open>
+        <summary class="plan-collapsible-section-hdr">Plan Info</summary>
         <div class="plan-detail-section-body">
             <PlanStartDate @ref="PlanStartDateInstance" 
                            Plan="@_detailPlan" 
@@ -32,16 +32,16 @@
             <PlanState @ref="PlanStateInstance" Plan="@_detailPlan" SelectedPlanApprovalRequired="_selectedPlanApprovalRequired" SelectedPlanIssues="@_selectedPlanIssues" OnSubPanelOpening="CloseAllSubPanels" />
         </div>
     </details>
-    <details class="plan-detail-section plan-detail-section--communication" open>
-        <summary class="plan-detail-section-hdr">Communication</summary>
+    <details class="panel-collapsible-section plan-detail-section--communication" open>
+        <summary class="plan-collapsible-section-hdr">Communication</summary>
         <div class="plan-detail-section-body">
             <PlanApproval @ref="PlanApprovalInstance" @bind-SelectedPlanApprovalRequired="_selectedPlanApprovalRequired" OnSubPanelOpening="CloseAllSubPanels" />
             <PlanMessages @ref="PlanMessagesInstance" OnSubPanelOpening="CloseAllSubPanels" />
             <PlanIssues @ref="PlanIssuesInstance" Map="@Map" @bind-SelectedPlanIssues="_selectedPlanIssues" OnSubPanelOpening="CloseAllSubPanels" />
         </div>
     </details>
-    <details class="plan-detail-section @(GameUIStateService.EditMode ? "plan-detail-section--policies-picker" : "")" open>
-        <summary class="plan-detail-section-hdr">Policies</summary>
+    <details class="panel-collapsible-section plan-detail-section @(GameUIStateService.EditMode ? "plan-detail-section--policies-picker" : "")" open>
+        <summary class="plan-collapsible-section-hdr">Policies</summary>
         <div class="plan-detail-section-body">
             <PlanPolicies @ref="PlanPoliciesInstance" 
                           Plan="@_detailPlan" 
@@ -50,8 +50,8 @@
                           OnSubPanelOpening="CloseAllSubPanels" />
         </div>
     </details>
-    <details class="plan-detail-section @(GameUIStateService.EditMode ? "plan-detail-section--layers-picker" : "")" open>
-        <summary class="plan-detail-section-hdr">Data Layers</summary>
+    <details class="panel-collapsible-section plan-detail-section @(GameUIStateService.EditMode ? "plan-detail-section--layers-picker" : "")" open>
+        <summary class="plan-collapsible-section-hdr">Data Layers</summary>
         <div class="plan-detail-section-body">
             <PlanLayers @ref="PlanLayersInstance" 
                         Plan="@_detailPlan"

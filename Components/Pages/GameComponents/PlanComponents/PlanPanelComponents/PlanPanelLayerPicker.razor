@@ -1,15 +1,15 @@
 @using MSPChallenge_Client_Browser.Components.Icons
-<div class="panel plan-message-panel plan-layer-picker-panel">
-    <div class="panel-title plan-message-panel-header">
+<div class="panel panel-side plan-layer-picker-panel">
+    <div class="panel-title panel-side-header">
         Layer Picker 
         <button class="panel-close-btn" type="button" title="Close" @onclick="ToggleLayerPickerAsync">
             <CancelIcon Width="18" Height="18"/>
         </button>
     </div>
-    <div class="plan-content plan-message-panel-body plan-layer-picker-body">
+    <div class="plan-content panel-side-body plan-layer-picker-body">
         @if (AvailableLayers.Count == 0)
         {
-            <div class="plan-message-empty">No editable layers available.</div>
+            <div class="panel-side-empty">No editable layers available.</div>
         }
         else
         {

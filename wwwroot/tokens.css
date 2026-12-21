@@ -66,11 +66,27 @@
    --ui-text-title:        var(--bs-primary);
 
    /* Text inputs */
-   --input-bg:             var(--glass-bg-title);
-   --input-text:           var(--bs-dark);
-   --input-placeholder:    var(--bs-secondary);
-   --input-border:         var(--glass-bg);
-   --input-focus-border:   var(--bs-primary);
+   --input-bg:                   var(--glass-bg-title);
+   --input-text:                 var(--bs-dark);
+   --input-placeholder:          var(--bs-secondary);
+   --input-border:               var(--glass-bg);
+   --input-focus-border:         var(--bs-primary);
+
+   /* Glass action & selectable row buttons (.btn-outline-secondary / .btn-outline-light) */
+   --btn-secondary-bg:           rgba(var(--bs-light-rgb), 0.05);
+   --btn-secondary-border:       rgba(var(--bs-light-rgb), 0.15);
+   --btn-secondary-color:        var(--ui-text-secondary);
+   --btn-secondary-hover-bg:     rgba(var(--bs-light-rgb), 0.10);
+   --btn-secondary-hover-border: rgba(var(--bs-light-rgb), 0.25);
+   --btn-secondary-hover-color:  var(--ui-text);
+
+   --btn-ghost-color:            var(--ui-text-secondary);
+   --btn-ghost-hover-bg:         rgba(var(--bs-light-rgb), 0.06);
+   --btn-ghost-hover-border:     rgba(var(--bs-light-rgb), 0.10);
+   --btn-ghost-hover-color:      var(--ui-text);
+   --btn-ghost-active-bg:        rgba(var(--bs-warning-rgb), 0.15);
+   --btn-ghost-active-border:    rgba(var(--bs-warning-rgb), 0.45);
+   --btn-ghost-active-color:     var(--ui-text);
 
    /* KPI range slider */
    --slider-track:         rgba(255, 255, 255, 0.18);

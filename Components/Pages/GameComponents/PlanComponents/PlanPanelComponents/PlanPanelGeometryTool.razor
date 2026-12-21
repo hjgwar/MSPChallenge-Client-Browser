@@ -1,10 +1,10 @@
-﻿@using MSPChallenge_Client_Browser.Components.Icons
+@using MSPChallenge_Client_Browser.Components.Icons
 @{
     var _geoToolLayer = Parent != null ? Parent.GameSessionService.LayerEntries.FirstOrDefault(e => e.LayerId == LayerId) : null;
     var _isMultiType  = _geoToolLayer?.IsMultiType ?? false;
 }
-<div class="panel geometry-tool-panel">
-    <div class="panel-title plan-message-panel-header">
+<div class="panel panel-side geometry-tool-panel pe-auto">
+    <div class="panel-title panel-side-header">
         Geometry Tool 
         <button class="panel-close-btn" title="Close" type="button" @onclick="CloseGeometryToolAsync">
             <CancelIcon Width="18" Height="18"/>
@@ -12,8 +12,8 @@
     </div>
     @if (_geoToolLayer?.TypeDefs.Count > 0)
     {
-        <div class="geometry-tool-section">
-            <div class="geometry-tool-section-title">Layer Types</div>
+        <div class="p-2 border-bottom border-light border-opacity-10 overflow-y-auto">
+            <div class="text-white-50 fw-semibold mb-1">Layer Types</div>
             @for (int i = 0; i < _geoToolLayer.TypeDefs.Count; i++)
             {
                 var _gtIdx = i;
@@ -21,63 +21,76 @@
                 @if (_isMultiType)
                 {
                     var _isChecked = (Parent?._geometryToolTypeIndex & (1 << _gtIdx)) != 0;
-                    <label class="geometry-type-row @(_isChecked ? "geometry-type-row--active" : "")">
-                        <input type="checkbox" checked="@_isChecked"
+                    <label class="btn btn-outline-light d-flex align-items-center gap-2 w-100 text-start py-1 px-2 lh-sm @(_isChecked ? "fw-semibold text-light" : "")">
+                        <input class="form-check-input m-0 flex-shrink-0" type="checkbox" checked="@_isChecked"
                                 @onchange="@(async () => await ToggleGeometryTypeBitAsync(_gtIdx))" />
-                        <span class="geometry-type-dot" style="background:@_gtDef.Color"></span>
-                        <span class="geometry-type-label">@_gtDef.Label</span>
+                        <span class="geometry-type-dot rounded-circle flex-shrink-0" style="background:@_gtDef.Color"></span>
+                        <span>@_gtDef.Label</span>
                     </label>
                 }
                 else
                 {
-                    <label class="geometry-type-row @(_gtIdx == Parent?._geometryToolTypeIndex ? "geometry-type-row--active" : "")">
-                        <input type="radio" name="geo_type_@(LayerId)" value="@_gtIdx"
-                                checked="@(_gtIdx == Parent?._geometryToolTypeIndex)"
+                    bool _isSelected = _gtIdx == Parent?._geometryToolTypeIndex;
+                    <label class="btn btn-outline-light d-flex align-items-center gap-2 w-100 text-start py-1 px-2 lh-sm @(_isSelected ? "fw-semibold text-light" : "")">
+                        <input class="form-check-input m-0 flex-shrink-0" type="radio" name="geo_type_@(LayerId)" value="@_gtIdx"
+                                checked="@_isSelected"
                                 @onchange="@(async () => await SetGeometryTypeIndexAsync(_gtIdx))" />
-                        <span class="geometry-type-dot" style="background:@_gtDef.Color"></span>
-                        <span class="geometry-type-label">@_gtDef.Label</span>
+                        <span class="geometry-type-dot rounded-circle flex-shrink-0" style="background:@_gtDef.Color"></span>
+                        <span>@_gtDef.Label</span>
                     </label>
                 }
             }
         </div>
     }
-    <div class="geometry-tool-buttons">
-        <button class="geometry-tool-btn @(Parent?._geometryToolCreate == true ? "geometry-tool-btn--active" : "")"
-                type="button"
-                title="@(Parent?._geometryToolCreate == true ? "Stop drawing" : "Draw new geometry")"
-                @onclick="@(async () => { if (Parent?._geometryToolCreate == true) await SetGeometryModeEditAsync(); else await SetGeometryModeCreateAsync(); })">
-            <PencilIcon Width="18" Height="18" />
-            <span>Create</span>
-        </button>
-        <button class="geometry-tool-btn" type="button" title="Undo last action"
-                disabled="@(Parent?._drawingUndoStack.Count == 0)"
-                @onclick="UndoDrawingActionAsync">
-            <UndoIcon Width="18" Height="18" />
-            <span>Undo</span>
-        </button>
-        <button class="geometry-tool-btn" type="button" title="Redo last undone action"
-                disabled="@(Parent?._drawingRedoStack.Count == 0)"
-                @onclick="RedoDrawingActionAsync">
-            <RedoIcon Width="18" Height="18" />
-            <span>Redo</span>
-        </button>
-        @if (Parent?._geometryToolSelectedIsMarkedForDeletion == true)
-        {
-            <button class="geometry-tool-btn geometry-tool-btn--success" type="button" title="Restore selected geometry from deletion"
-                    disabled="@(Parent?._geometryToolSelectedFeatureId is null)"
-                    @onclick="RestoreSelectedGeometryAsync">
-                <RestoreIcon Width="18" Height="18" />
-                <span>Restore</span>
+    <div class="row row-cols-3 g-1 p-2">
+        <div class="col">
+            <button class="btn @(Parent?._geometryToolCreate == true ? "btn-outline-warning active" : "btn-outline-secondary") d-flex flex-column align-items-center gap-1 w-100 py-2 px-1"
+                    type="button"
+                    title="@(Parent?._geometryToolCreate == true ? "Stop drawing" : "Draw new geometry")"
+                    @onclick="@(async () => { if (Parent?._geometryToolCreate == true) await SetGeometryModeEditAsync(); else await SetGeometryModeCreateAsync(); })">
+                <PencilIcon Width="18" Height="18" />
+                <span>Create</span>
             </button>
-        }
-        else
-        {
-            <button class="geometry-tool-btn geometry-tool-btn--danger" type="button" title="Delete selected geometry"
-                    disabled="@(Parent?._geometryToolSelectedFeatureId is null)"
-                    @onclick="DeleteSelectedGeometryAsync">
-                <TrashcanIcon Width="18" Height="18" />
-                <span>Delete</span>
+        </div>
+        <div class="col">
+            <button class="btn btn-outline-secondary d-flex flex-column align-items-center gap-1 w-100 py-2 px-1"
+                    type="button" title="Undo last action"
+                    disabled="@(Parent?._drawingUndoStack.Count == 0)"
+                    @onclick="UndoDrawingActionAsync">
+                <UndoIcon Width="18" Height="18" />
+                <span>Undo</span>
             </button>
-        }
+        </div>
+        <div class="col">
+            <button class="btn btn-outline-secondary d-flex flex-column align-items-center gap-1 w-100 py-2 px-1"
+                    type="button" title="Redo last undone action"
+                    disabled="@(Parent?._drawingRedoStack.Count == 0)"
+                    @onclick="RedoDrawingActionAsync">
+                <RedoIcon Width="18" Height="18" />
+                <span>Redo</span>
+            </button>
+        </div>
+        <div class="col">
+            @if (Parent?._geometryToolSelectedIsMarkedForDeletion == true)
+            {
+                <button class="btn btn-outline-success d-flex flex-column align-items-center gap-1 w-100 py-2 px-1"
+                        type="button" title="Restore selected geometry from deletion"
+                        disabled="@(Parent?._geometryToolSelectedFeatureId is null)"
+                        @onclick="RestoreSelectedGeometryAsync">
+                    <RestoreIcon Width="18" Height="18" />
+                    <span>Restore</span>
+                </button>
+            }
+            else
+            {
+                <button class="btn btn-outline-danger d-flex flex-column align-items-center gap-1 w-100 py-2 px-1"
+                        type="button" title="Delete selected geometry"
+                        disabled="@(Parent?._geometryToolSelectedFeatureId is null)"
+                        @onclick="DeleteSelectedGeometryAsync">
+                    <TrashcanIcon Width="18" Height="18" />
+                    <span>Delete</span>
+                </button>
+            }
+        </div>
     </div>
 </div>

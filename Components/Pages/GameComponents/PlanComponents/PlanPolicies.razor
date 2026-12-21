@@ -1,4 +1,4 @@
-﻿@inherits GameComponentBase
+@inherits GameComponentBase
 @using MSPChallenge_Client_Browser.Components.Pages.GameComponents.PlanComponents.PlanPanelComponents
 @using MSPChallenge_Client_Browser.Components.Icons
     @{
@@ -12,14 +12,14 @@
     @if (_displayedPolicies is not null) {
         @if (_displayedPolicies.Count() == 0)
         {
-            <div class="plan-detail-info-row">
+            <div class="d-flex align-items-center gap-2 text-light text-opacity-75 lh-sm">
                 <StarIcon />
                 <span>No policies</span>
             </div>
         }
         @foreach (var pname in _displayedPolicies)
         {
-            <div class="plan-detail-item-row">
+            <div class="d-flex align-items-center gap-2 text-light text-opacity-75 lh-sm">
                 <StarIcon />
                 <span>@pname</span>
             </div>
@@ -27,14 +27,14 @@
     }
     @if (_editMode)
     {
-        <div class="plan-detail-policy-row">
+        <div class="position-relative overflow-visible">
             @if (_policyPickerOpen)
             {
                 <PlanPanelPolicyPicker SelectedPolicyTypes="@_editPolicyTypes" 
                                        OnTogglePolicyType="@OnTogglePolicyType" 
                                        OnClose="@TogglePolicyPicker" />
             }
-            <button class="plan-edit-add-btn" type="button" disabled="@EditSaving" @onclick="TogglePolicyPicker">
+            <button class="btn btn-outline-secondary w-100 mt-1 py-1 px-2" type="button" disabled="@EditSaving" @onclick="TogglePolicyPicker">
                 Add or remove policies
             </button>
         </div>

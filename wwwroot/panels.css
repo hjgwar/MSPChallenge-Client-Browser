@@ -71,6 +71,56 @@
     background: rgba(255, 255, 255, 0.08);
 }
 
+/* ── Floating side-panel shell (anchored left of a right-edge panel) ────── */
+.panel-side {
+    position:  absolute;
+    right:     calc(100% + var(--right-panel-gap, 0.5rem) + var(--panel-connector-protrusion, 9px));
+    bottom:    -0.25rem;
+    width:     320px;
+    max-width: min(320px, calc(100vw - 5rem));
+    overflow:  visible;
+    z-index:   9650;
+}
+
+.panel-side::after {
+    content:        '';
+    position:       absolute;
+    right:          -7px;
+    bottom:         0.8rem;
+    width:          12px;
+    height:         12px;
+    background:     var(--glass-bg);
+    border-top:     var(--glass-border);
+    border-right:   var(--glass-border);
+    transform:      rotate(45deg);
+    pointer-events: none;
+}
+
+.panel-side-header {
+    display:         flex;
+    align-items:     center;
+    justify-content: space-between;
+    gap:             0.4rem;
+    padding:         0.35rem 0.55rem 0.3rem 0.75rem;
+    border-bottom:   var(--glass-sep);
+    position:        relative;
+}
+
+.panel-side-body {
+    padding:        0.5rem;
+    display:        flex;
+    flex-direction: column;
+    gap:            0.35rem;
+    max-height:     40vh;
+    background:     rgba(255, 255, 255, 0.02);
+    overflow-y:     auto;
+}
+
+.panel-side-empty {
+    color:   var(--ui-text-muted);
+    padding: 0.2rem 0.15rem;
+}
+
 .panel-center-overlay {
     position: fixed;
     top: 0;

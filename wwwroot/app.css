@@ -77,6 +77,98 @@ small, .small {
     cursor: default;
 }
 
+/* Bootstrap .btn-outline-* defaults adapted to dark-glass tokens (tokens.css) */
+.btn-outline-secondary {
+    --bs-btn-color:                 var(--btn-secondary-color);
+    --bs-btn-bg:                    var(--btn-secondary-bg);
+    --bs-btn-border-color:          var(--btn-secondary-border);
+    --bs-btn-hover-color:           var(--btn-secondary-hover-color);
+    --bs-btn-hover-bg:              var(--btn-secondary-hover-bg);
+    --bs-btn-hover-border-color:    var(--btn-secondary-hover-border);
+    --bs-btn-active-color:          var(--btn-secondary-hover-color);
+    --bs-btn-active-bg:             var(--btn-secondary-hover-bg);
+    --bs-btn-active-border-color:   var(--btn-secondary-hover-border);
+    --bs-btn-disabled-color:        var(--btn-secondary-color);
+    --bs-btn-disabled-bg:           var(--btn-secondary-bg);
+    --bs-btn-disabled-border-color: var(--btn-secondary-border);
+    --bs-btn-disabled-opacity:      0.4;
+}
+
+.btn-outline-light {
+    --bs-btn-color:              var(--btn-ghost-color);
+    --bs-btn-bg:                 transparent;
+    --bs-btn-border-color:       transparent;
+    --bs-btn-hover-color:        var(--btn-ghost-hover-color);
+    --bs-btn-hover-bg:           var(--btn-ghost-hover-bg);
+    --bs-btn-hover-border-color: var(--btn-ghost-hover-border);
+    --bs-btn-active-color:       var(--btn-ghost-active-color);
+    --bs-btn-active-bg:          var(--btn-ghost-active-bg);
+    --bs-btn-active-border-color: var(--btn-ghost-active-border);
+}
+
+.btn-outline-warning {
+    --bs-btn-color:                 var(--bs-warning);
+    --bs-btn-bg:                    var(--btn-secondary-bg);
+    --bs-btn-border-color:          var(--btn-secondary-border);
+    --bs-btn-hover-color:           var(--bs-warning);
+    --bs-btn-hover-bg:              rgba(var(--bs-warning-rgb), 0.25);
+    --bs-btn-hover-border-color:    rgba(var(--bs-warning-rgb), 0.55);
+    --bs-btn-active-color:          var(--bs-warning);
+    --bs-btn-active-bg:             rgba(var(--bs-warning-rgb), 0.20);
+    --bs-btn-active-border-color:   rgba(var(--bs-warning-rgb), 0.55);
+    --bs-btn-disabled-color:        var(--btn-secondary-color);
+    --bs-btn-disabled-bg:           var(--btn-secondary-bg);
+    --bs-btn-disabled-border-color: var(--btn-secondary-border);
+    --bs-btn-disabled-opacity:      0.4;
+}
+
+.btn-outline-danger {
+    --bs-btn-color:                 var(--bs-danger);
+    --bs-btn-bg:                    var(--btn-secondary-bg);
+    --bs-btn-border-color:          var(--btn-secondary-border);
+    --bs-btn-hover-color:           var(--bs-danger);
+    --bs-btn-hover-bg:              rgba(var(--bs-danger-rgb), 0.15);
+    --bs-btn-hover-border-color:    rgba(var(--bs-danger-rgb), 0.45);
+    --bs-btn-active-color:          var(--bs-danger);
+    --bs-btn-active-bg:             rgba(var(--bs-danger-rgb), 0.25);
+    --bs-btn-active-border-color:   rgba(var(--bs-danger-rgb), 0.55);
+    --bs-btn-disabled-color:        var(--btn-secondary-color);
+    --bs-btn-disabled-bg:           var(--btn-secondary-bg);
+    --bs-btn-disabled-border-color: var(--btn-secondary-border);
+    --bs-btn-disabled-opacity:      0.4;
+}
+
+.btn-outline-success {
+    --bs-btn-color:                 var(--bs-success);
+    --bs-btn-bg:                    var(--btn-secondary-bg);
+    --bs-btn-border-color:          var(--btn-secondary-border);
+    --bs-btn-hover-color:           var(--bs-success);
+    --bs-btn-hover-bg:              rgba(var(--bs-success-rgb), 0.15);
+    --bs-btn-hover-border-color:    rgba(var(--bs-success-rgb), 0.45);
+    --bs-btn-active-color:          var(--bs-success);
+    --bs-btn-active-bg:             rgba(var(--bs-success-rgb), 0.25);
+    --bs-btn-active-border-color:   rgba(var(--bs-success-rgb), 0.55);
+    --bs-btn-disabled-color:        var(--btn-secondary-color);
+    --bs-btn-disabled-bg:           var(--btn-secondary-bg);
+    --bs-btn-disabled-border-color: var(--btn-secondary-border);
+    --bs-btn-disabled-opacity:      0.4;
+}
+
+/* Bootstrap .table defaults inside dark-glass .panel (colours from tokens.css) */
+.panel .table {
+    --bs-table-bg:           transparent;
+    --bs-table-color:        var(--ui-text-secondary);
+    --bs-table-border-color: rgba(var(--bs-light-rgb), 0.10);
+}
+
+.panel .table > thead th {
+    color: var(--ui-text);
+}
+
+.panel .table > tbody > tr:last-child > td {
+    border-bottom-width: 0;
+}
+
 .toast-container {
     z-index: 3000;
 }
@@ -167,91 +259,6 @@ small, .small {
     color: #a5d8ff;
 }
 
-/* ── Shared plan side-panel container shell (messages, issues, approval, pickers, state) ── */
-.plan-message-panel {
-    position: absolute;
-    right: calc(100% + var(--right-panel-gap) + var(--panel-connector-protrusion));
-    bottom: -0.25rem;
-    width: 320px;
-    max-width: min(320px, calc(100vw - 5rem));
-    overflow: visible;
-    z-index: 9650;
-}
-
-.plan-message-panel::after {
-    content: '';
-    position: absolute;
-    right: -7px;
-    bottom: 0.8rem;
-    width: 12px;
-    height: 12px;
-    background: rgba(33, 37, 41, 0.65);
-    border-top: 1px solid rgba(255,255,255,0.08);
-    border-right: 1px solid rgba(255,255,255,0.08);
-    transform: rotate(45deg);
-    pointer-events: none;
-}
-
-.plan-message-panel-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.4rem;
-    padding: 0.35rem 0.55rem 0.3rem 0.75rem;
-    border-bottom: 1px solid rgba(255,255,255,0.12);
-    position: relative;
-}
-
-.plan-message-panel-title {
-    flex: 1;
-    text-align: left;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    color: #adb5bd;
-}
-
-.plan-message-panel-body {
-    padding: 0.5rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-    max-height: 40vh;
-    background: rgba(255,255,255,0.02);
-    overflow-y: auto;
-}
-
-.plan-message-empty {
-    color: #adb5bd;
-    padding: 0.2rem 0.15rem;
-}
-
-/* ── "Add or remove …" button inside sections (shared across plan edit sections) ── */
-.plan-edit-add-btn {
-    display: block;
-    width: 100%;
-    margin-top: 0.3rem;
-    padding: 0.3rem 0.5rem;
-    background: rgba(255,255,255,0.05);
-    border: 1px solid rgba(255,255,255,0.15);
-    border-radius: 0.3rem;
-    color: #ced4da;
-    font-family: inherit;
-    text-align: center;
-    cursor: pointer;
-    transition: background 0.12s, border-color 0.12s;
-}
-
-.plan-edit-add-btn:hover:not(:disabled) {
-    background: rgba(255,255,255,0.1);
-    border-color: rgba(255,255,255,0.25);
-    color: #f8f9fa;
-}
-
-.plan-edit-add-btn:disabled {
-    opacity: 0.4;
-    cursor: default;
-}
-
 /* ── Cancel / Accept footer (shared by PlanDetails, PlanCreation, PlanPanelState) ── */
 .plan-edit-footer {
     display: flex;
@@ -307,6 +314,19 @@ small, .small {
 
 .btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-check-input:focus {
   box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
+}
+
+.btn-outline-secondary:focus,
+.btn-outline-secondary:active:focus,
+.btn-outline-light:focus,
+.btn-outline-light:active:focus,
+.btn-outline-warning:focus,
+.btn-outline-warning:active:focus,
+.btn-outline-danger:focus,
+.btn-outline-danger:active:focus,
+.btn-outline-success:focus,
+.btn-outline-success:active:focus {
+  box-shadow: none;
 }
 
 .content {
