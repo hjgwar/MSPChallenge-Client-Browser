@@ -3,7 +3,9 @@
 <div class="panel legend-panel">
     <div class="panel-title legend-panel-title">
         <span style="flex:1">Legend</span>
-        <button class="panel-close-btn" title="Close" @onclick="OnCloseThisPanel">&#10005;</button>
+        <button class="panel-close-btn" title="Close" @onclick="OnCloseThisPanel">
+            <CancelIcon Width="18" Height="18"/>
+        </button>
     </div>
     <div class="panel-content legend-panel-content">
     @for (int i = 0; i < GameUIStateService.LegendOrderLayerIds.Count; i++)
@@ -21,7 +23,9 @@
                     <span class="legend-layer-name" title="@entry.Tooltip">@entry.DisplayName</span>
                     @if (entry.MediaUrl is not null)
                     {
-                        <a class="info-icon-link" href="@entry.MediaUrl" target="_blank" rel="noopener noreferrer" title="Open wiki page">ⓘ</a>
+                        <a class="info-icon-link" href="@entry.MediaUrl" target="_blank" rel="noopener noreferrer" title="Open wiki page">
+                            <InfoIcon />
+                        </a>
                     }
                 </span>
                 <button class="legend-hide-btn" title="Hide layer" @onclick="@(async () => await ToggleLayerAsync(entry, false))">&#10005;</button>
@@ -33,7 +37,9 @@
                     <span class="legend-label">@td.Label</span>
                     @if (td.MediaUrl is not null)
                     {
-                        <a class="info-icon-link" href="@td.MediaUrl" target="_blank" rel="noopener noreferrer" title="Open wiki page">ⓘ</a>
+                        <a class="info-icon-link" href="@td.MediaUrl" target="_blank" rel="noopener noreferrer" title="Open wiki page">
+                            <InfoIcon />
+                        </a>
                     }
                 </div>
             }

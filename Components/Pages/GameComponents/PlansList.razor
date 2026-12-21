@@ -5,7 +5,9 @@
 <div class="panel plans-panel" id="plans-panel-float">
     <div class="panel-title plans-panel-header plans-panel-drag-handle">
         Plans
-        <button class="panel-close-btn" title="Close" @onclick="@(() => SetPlansPanelOpen(false))">&#10005;</button>
+        <button class="panel-close-btn" title="Close" @onclick="@(() => SetPlansPanelOpen(false))">
+            <CancelIcon Width="18" Height="18"/>
+        </button>
     </div>
     <div class="panel-content plans-panel-content">
     @{

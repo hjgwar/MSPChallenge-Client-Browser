@@ -3,7 +3,10 @@
 @using MSPChallenge_Client_Browser.Components.Icons
 <div class="panel overflow-visible">
     <div class="panel-title">
-        New Plan <button class="panel-close-btn" title="Close" @onclick="ClosePanel">&#10005;</button>
+        New Plan 
+        <button class="panel-close-btn" title="Close" @onclick="ClosePanel">
+            <CancelIcon Width="18" Height="18"/>
+        </button>
     </div>
     <div class="plan-detail-header">
         <div class="plan-detail-header-body">

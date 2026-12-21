@@ -1,8 +1,12 @@
-﻿@using MSPChallenge_Client_Browser.Utils.PlanCalculations
-@inherits GameComponentBase
+﻿@inherits GameComponentBase
+@using MSPChallenge_Client_Browser.Utils.PlanCalculations
+@using MSPChallenge_Client_Browser.Components.Icons
 <div class="panel plan-message-panel plan-state-panel">
     <div class="panel-title plan-message-panel-header">
-        Plan State <button class="panel-close-btn" type="button" title="Close" @onclick="OnCloseThisPanel">&#10005;</button>
+        Plan State 
+        <button class="panel-close-btn" type="button" title="Close" @onclick="OnCloseThisPanel">
+            <CancelIcon Width="18" Height="18"/>
+        </button>
     </div>
     <div class="panel-content plan-message-panel-body plan-state-panel-body">
         <select class="form-select form-select-sm" disabled="@PlanStateSending"

@@ -1,7 +1,11 @@
 @inherits GameComponentBase
+@using MSPChallenge_Client_Browser.Components.Icons
 <div class="panel users-panel">
     <div class="panel-title users-panel-header">
-        Online Users <button class="panel-close-btn" title="Close" @onclick="OnCloseThisPanel">&#10005;</button>
+        Online Users 
+        <button class="panel-close-btn" title="Close" @onclick="OnCloseThisPanel">
+            <CancelIcon Width="18" Height="18"/>
+        </button>
     </div>
     <div class="panel-content users-panel-content">
         <div class="users-my-country">

@@ -1,7 +1,11 @@
 @inherits GameComponentBase
+@using MSPChallenge_Client_Browser.Components.Icons
 <div class="panel plan-message-panel plan-issues-panel">
     <div class="panel-title plan-message-panel-header">
-        Issues <button class="panel-close-btn" type="button" title="Close" @onclick="OnClose">&#10005;</button>
+        Issues 
+        <button class="panel-close-btn" type="button" title="Close" @onclick="OnClose">
+            <CancelIcon Width="18" Height="18"/>
+        </button>
     </div>
     <div class="panel-content plan-message-panel-body">
         @if (SelectedPlanIssues.Count == 0)

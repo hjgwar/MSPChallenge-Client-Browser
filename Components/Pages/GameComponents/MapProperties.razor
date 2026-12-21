@@ -1,8 +1,12 @@
+@using MSPChallenge_Client_Browser.Components.Icons
 @if (IsVisible)
 {
     <div class="panel map-popup" style="left:@(X)px;top:@(Y)px">
         <div class="panel-title map-popup-header">
-            @LayerName <button class="panel-close-btn" @onclick="ClosePopupAsync">&#10005;</button>
+            @LayerName 
+            <button class="panel-close-btn" @onclick="ClosePopupAsync">
+                <CancelIcon Width="18" Height="18"/>
+            </button>
         </div>
         <div class="map-popup-body">
             @if (Properties.Count == 0)

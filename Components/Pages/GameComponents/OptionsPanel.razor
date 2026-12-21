@@ -1,8 +1,12 @@
 @inherits GameComponentBase
+@using MSPChallenge_Client_Browser.Components.Icons
 <div class="panel-center-overlay">
     <div class="panel">
         <div class="panel-title">
-            Options <button class="panel-close-btn" @onclick="OnCloseThisPanel" title="Close">&#10005;</button>
+            Options 
+            <button class="panel-close-btn" @onclick="OnCloseThisPanel" title="Close">
+                <CancelIcon Width="18" Height="18"/>
+            </button>
         </div>
         <div class="panel-content">
             <p>

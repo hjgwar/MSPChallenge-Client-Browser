@@ -157,18 +157,13 @@ small, .small {
 
 /* ── Wiki info link — used in layer panel rows and legend rows/headers ── */
 .info-icon-link {
-    flex-shrink: 0;
     color: #74c0fc;
-    line-height: 1;
     text-decoration: none;
-    opacity: 0.6;
-    transition: opacity 0.15s;
     padding: 3px 4px;
     margin: -3px -4px;
 }
 
 .info-icon-link:hover {
-    opacity: 1;
     color: #a5d8ff;
 }
 

@@ -1,9 +1,11 @@
 ﻿@inherits GameComponentBase
-
+@using MSPChallenge_Client_Browser.Components.Icons
 <div class="panel layer-panel">
     <div class="panel-title layer-panel-title">
         <span style="flex:1">Layers</span>
-        <button class="panel-close-btn" title="Close" @onclick="OnCloseThisPanel">&#10005;</button>
+        <button class="panel-close-btn" title="Close" @onclick="OnCloseThisPanel">
+            <CancelIcon Width="18" Height="18"/>
+        </button>
     </div>
     <div class="panel-content layer-panel-content">
     <input class="form-control form-control-sm" type="search" placeholder="Search layers…" @bind="_layerSearch" @bind:event="oninput" />
@@ -30,7 +32,9 @@
                             <span class="layer-panel-name" title="@entry.Tooltip">@entry.DisplayName</span>
                             @if (entry.MediaUrl is not null)
                             {
-                                <a class="info-icon-link" href="@entry.MediaUrl" target="_blank" rel="noopener noreferrer" title="Open wiki page">ⓘ</a>
+                                <a class="info-icon-link" href="@entry.MediaUrl" target="_blank" rel="noopener noreferrer" title="Open wiki page">
+                                    <InfoIcon />
+                                </a>
                             }
                         </label>
                     }
