@@ -77,6 +77,10 @@ small, .small {
     cursor: default;
 }
 
+.btn {
+    --bs-btn-border-radius: var(--glass-radius);
+}
+
 /* Bootstrap .btn-outline-* defaults adapted to dark-glass tokens (tokens.css) */
 .btn-outline-secondary {
     --bs-btn-color:                 var(--btn-secondary-color);

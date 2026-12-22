@@ -2,6 +2,7 @@
 @rendermode @(new InteractiveServerRenderMode(prerender: false))
 @using MSPChallenge_Client_Browser.Components.Pages.KpiDashboardComponents
 @using MSPChallenge_Client_Browser.Models
+@using MSPChallenge_Client_Browser.Components.Icons
 @inject NavigationManager NavigationManager
 @inject GameSessionService GameState
 @inject GameUIStateService UiState
@@ -14,7 +15,8 @@
     <div class="dep-no-data">
         <p>No KPI data available.</p>
         <p>Please visit the game first so the data can be loaded.</p>
-        <button class="dep-back-btn" @onclick="@(() => NavigationManager.NavigateTo("/game"))">← Back to Game</button>
+        <button class="btn btn-primary position-fixed top-0 start-0 m-1" @onclick="@(() => NavigationManager.NavigateTo("/game"))">
+            <LeftArrowIcon Width="20" Height="20" /> Back to the Map</button>
     </div>
 }
 else
@@ -22,7 +24,9 @@ else
     <div class="kpi-dashboard-bg">
         <div class="kpi-dashboard">
             <div class="kpi-dashboard-tabs">
-                <button class="kpi-back-btn" @onclick="@(() => NavigationManager.NavigateTo("/game"))">← Game</button>
+                <button class="btn btn-primary" @onclick="@(() => NavigationManager.NavigateTo("/game"))">
+                    <LeftArrowIcon Width="20" Height="20" /> Back to the Map
+                </button>
                 <button class="kpi-tab @(_activeTab == KpiTab.Favourites ? "kpi-tab--active" : "")" @onclick="@(() => SetTab(KpiTab.Favourites))">Favourites</button>
                 <button class="kpi-tab @(_activeTab == KpiTab.Ecology ? "kpi-tab--active" : "")" @onclick="@(() => SetTab(KpiTab.Ecology))">Ecology</button>
                 <button class="kpi-tab @(_activeTab == KpiTab.Shipping ? "kpi-tab--active" : "")" @onclick="@(() => SetTab(KpiTab.Shipping))">Shipping</button>

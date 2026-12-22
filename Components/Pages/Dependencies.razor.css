@@ -17,26 +17,6 @@
     letter-spacing: 0.02em;
 }
 
-.dep-back-btn {
-    position: fixed;
-    top: 1rem;
-    left: 1rem;
-    background: rgba(15,30,45,0.82);
-    border: 1px solid rgba(116,185,214,0.3);
-    border-radius: 6px;
-    color: #74b9d6;
-    padding: 0.4rem 0.85rem;
-    cursor: pointer;
-    transition: background 0.15s, border-color 0.15s;
-    z-index: 300;
-}
-
-.dep-back-btn:hover {
-    background: rgba(20,45,65,0.92);
-    border-color: rgba(116,185,214,0.6);
-    color: #a5d8f0;
-}
-
 .dep-no-data {
     position: fixed;
     inset: 0;

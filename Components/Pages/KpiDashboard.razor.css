@@ -64,21 +64,6 @@
     pointer-events:  none;
 }
 
-.kpi-back-btn {
-    background:    rgba(15, 30, 45, 0.82);
-    border:        1px solid rgba(116, 185, 214, 0.3);
-    border-radius: 6px;
-    color:         #74b9d6;
-    padding:       0.35rem 0.75rem;
-    cursor:        pointer;
-}
-
-.kpi-back-btn:hover {
-    background:  rgba(20, 45, 65, 0.92);
-    border-color: rgba(116, 185, 214, 0.6);
-    color:       #a5d8f0;
-}
-
 .kpi-dashboard-tabs {
     display:       flex;
     align-items:   center;
