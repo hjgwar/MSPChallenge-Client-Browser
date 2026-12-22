@@ -10,6 +10,14 @@ public partial class PlanPanelIssues : GameComponentBase
     [Parameter] public IReadOnlyList<PlanRestrictionIssue> SelectedPlanIssues { get; set; } = [];
     [Parameter] public EventCallback OnClose { get; set; }
 
+    private static string SeverityBadgeVariant(string severity) => severity.ToUpperInvariant() switch
+    {
+        "ERROR"   => "danger",
+        "WARNING" => "warning",
+        "INFO"    => "info",
+        _         => "secondary",
+    };
+
     private async Task FocusPlanIssueAsync(PlanRestrictionIssue issue)
     {
         if (Map?.MapJSModule is null) return;

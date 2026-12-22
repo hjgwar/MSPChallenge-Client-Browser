@@ -21,7 +21,7 @@
     </div>
     <div class="plan-detail-scroll">
     <details class="panel-collapsible-section plan-detail-section--state" open>
-        <summary class="plan-collapsible-section-hdr">Plan Info</summary>
+        <summary class="panel-collapsible-section-hdr">Plan Info</summary>
         <div class="plan-detail-section-body">
             <PlanStartDate @ref="PlanStartDateInstance" 
                            Plan="@_detailPlan" 
@@ -33,7 +33,7 @@
         </div>
     </details>
     <details class="panel-collapsible-section plan-detail-section--communication" open>
-        <summary class="plan-collapsible-section-hdr">Communication</summary>
+        <summary class="panel-collapsible-section-hdr">Communication</summary>
         <div class="plan-detail-section-body">
             <PlanApproval @ref="PlanApprovalInstance" @bind-SelectedPlanApprovalRequired="_selectedPlanApprovalRequired" OnSubPanelOpening="CloseAllSubPanels" />
             <PlanMessages @ref="PlanMessagesInstance" OnSubPanelOpening="CloseAllSubPanels" />
@@ -41,7 +41,7 @@
         </div>
     </details>
     <details class="panel-collapsible-section plan-detail-section @(GameUIStateService.EditMode ? "plan-detail-section--policies-picker" : "")" open>
-        <summary class="plan-collapsible-section-hdr">Policies</summary>
+        <summary class="panel-collapsible-section-hdr">Policies</summary>
         <div class="plan-detail-section-body">
             <PlanPolicies @ref="PlanPoliciesInstance" 
                           Plan="@_detailPlan" 
@@ -51,7 +51,7 @@
         </div>
     </details>
     <details class="panel-collapsible-section plan-detail-section @(GameUIStateService.EditMode ? "plan-detail-section--layers-picker" : "")" open>
-        <summary class="plan-collapsible-section-hdr">Data Layers</summary>
+        <summary class="panel-collapsible-section-hdr">Data Layers</summary>
         <div class="plan-detail-section-body">
             <PlanLayers @ref="PlanLayersInstance" 
                         Plan="@_detailPlan"
@@ -66,7 +66,7 @@
     {
         @if (!string.IsNullOrWhiteSpace(_editError))
         {
-            <div class="plan-edit-error">@_editError</div>
+            <div class="plan-edit-error text-danger">@_editError</div>
         }
         @if (_editSaving)
         {
@@ -89,9 +89,11 @@
     {
         @if (!string.IsNullOrWhiteSpace(_enterEditError))
         {
-            <div class="plan-edit-error">@_enterEditError</div>
+            <div class="plan-edit-error text-danger">@_enterEditError</div>
         }
-        <button class="plan-edit-btn" @onclick="EnterEditModeAsync">Enter Edit Mode</button>
+        <div class="mx-3 mb-2">
+            <button class="btn btn-outline-secondary w-100" @onclick="EnterEditModeAsync">Enter Edit Mode</button>
+        </div>
     }
 </div>
 

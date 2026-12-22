@@ -8,6 +8,14 @@ public partial class PlansList : GameComponentBase, IDisposable
     private ConfirmDialog forceUnlockDialog = null!;
     private readonly Dictionary<int, string> _planIssueSeverity = [];
 
+    private static string SeverityBadgeVariant(string severity) => severity.ToUpperInvariant() switch
+    {
+        "ERROR"   => "danger",
+        "WARNING" => "warning",
+        "INFO"    => "info",
+        _         => "secondary",
+    };
+
     private Dictionary<int, string> _countryNames => GameSessionService.Countries
         .Where(c => c.Id > 0)
         .ToDictionary(c => c.Id, c => c.Name);

@@ -11,35 +11,8 @@
     align-items: center;
     gap: 0.5rem;
     padding: 0.45rem 0.65rem 0.4rem;
-    border-bottom: 1px solid rgba(255,255,255,0.12);
+    border-bottom: var(--glass-sep);
     flex-shrink: 0;
-}
-
-.map-popup-title {
-    font-weight: 600;
-    letter-spacing: 0.05em;
-    color: #adb5bd;
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.map-popup-close {
-    background: none;
-    border: none;
-    color: #adb5bd;
-    line-height: 1;
-    padding: 2px 4px;
-    border-radius: 3px;
-    cursor: pointer;
-    flex-shrink: 0;
-}
-
-.map-popup-close:hover {
-    background: rgba(220, 53, 69, 0.25);
-    color: #ff6b6b;
 }
 
 .map-popup-body {
@@ -48,36 +21,27 @@
 }
 
 .map-popup-empty {
-    color: #adb5bd;
+    color: var(--ui-text-muted);
     font-style: italic;
     padding: 0.25rem 0;
 }
 
-.map-popup-table {
-    width: 100%;
-    border-collapse: collapse;
-}
-
-.map-popup-table th,
-.map-popup-table td {
-    padding: 0.18rem 0.3rem;
+/* Bootstrap's .table (+ app.css's .panel .table override) handles borders,
+   spacing and base colors; only the label/value column behavior is bespoke.
+   (Scoped CSS isolation already restricts these to this component's table.) */
+.map-popup-body th,
+.map-popup-body td {
     vertical-align: top;
-    word-break: break-word;
 }
 
-.map-popup-table th {
-    color: #adb5bd;
+.map-popup-body th {
+    color: var(--ui-text-muted);
     font-weight: 500;
     white-space: nowrap;
     padding-right: 0.6rem;
     width: 1%;
 }
 
-.map-popup-table td {
-    color: #f8f9fa;
-}
-
-.map-popup-table tr + tr th,
-.map-popup-table tr + tr td {
-    border-top: 1px solid rgba(255,255,255,0.06);
+.map-popup-body td {
+    word-break: break-word;
 }

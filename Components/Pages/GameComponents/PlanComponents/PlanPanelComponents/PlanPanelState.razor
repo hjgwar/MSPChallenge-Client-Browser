@@ -8,7 +8,7 @@
             <CancelIcon Width="18" Height="18"/>
         </button>
     </div>
-    <div class="panel-content panel-side-body plan-state-panel-body">
+    <div class="panel-content panel-side-body">
         <select class="form-select form-select-sm" disabled="@PlanStateSending"
                 value="@PlanStatePending" @onchange="OnPlanStateSelectedAsync">
             @foreach (Models.PlanState availableState in GetAvailablePlanStates(GameSessionService.SelectedPlan))

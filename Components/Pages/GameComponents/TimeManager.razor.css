@@ -1,57 +1,4 @@
-/* â€" Time Manager â€" */
-.time-manager-overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background: rgba(0, 0, 0, 0.5);
-    z-index: 9700;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.time-manager-panel {
-    width: 520px;
-}
-
-.time-manager-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0.9rem 1rem;
-    background: rgba(0, 0, 0, 0.2);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-    user-select: none;
-}
-
-.time-manager-title {
-    
-    font-weight: 600;
-    color: #f8f9fa;
-}
-
-.time-manager-close {
-    width: 24px;
-    height: 24px;
-    padding: 0;
-    border: none;
-    background: transparent;
-    color: #adb5bd;
-    cursor: pointer;
-    transition: color 0.12s;
-}
-
-.time-manager-close:hover {
-    color: #f8f9fa;
-}
-
-.time-manager-close svg {
-    width: 100%;
-    height: 100%;
-}
-
+/* — Time Manager — */
 .time-manager-content {
     padding: 1.2rem 1rem;
     display: flex;
@@ -66,7 +13,7 @@
 }
 
 .time-manager-section-title {
-    color: #adb5bd;
+    color: var(--ui-text-muted);
     font-weight: 500;
 }
 
@@ -83,7 +30,7 @@
     border-radius: 4px;
     text-align: center;
     font-weight: 600;
-    color: #f8f9fa;
+    color: var(--ui-text);
     font-family: 'Courier New', monospace;
 }
 
@@ -107,7 +54,7 @@
 .time-manager-timeline-years {
     display: flex;
     justify-content: space-between;
-    color: #adb5bd;
+    color: var(--ui-text-muted);
     padding: 0 0.2rem;
 }
 
@@ -138,33 +85,18 @@
     border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
+/* Bootstrap's .btn-outline-secondary (tokenized in app.css) handles colors,
+   hover and disabled states; only the fixed square size and hover lift are bespoke. */
 .time-manager-control-btn {
     width: 48px;
     height: 48px;
     padding: 0;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    background: rgba(255, 255, 255, 0.08);
-    border-radius: 6px;
-    color: #f8f9fa;
-    cursor: pointer;
-    transition: all 0.12s;
     display: flex;
     align-items: center;
     justify-content: center;
+    transition: transform 0.12s;
 }
 
 .time-manager-control-btn:not(:disabled):hover {
-    background: rgba(255, 255, 255, 0.15);
-    border-color: rgba(255, 255, 255, 0.3);
     transform: translateY(-1px);
-}
-
-.time-manager-control-btn:disabled {
-    opacity: 0.3;
-    cursor: not-allowed;
-}
-
-.time-manager-control-btn svg {
-    width: 20px;
-    height: 20px;
 }

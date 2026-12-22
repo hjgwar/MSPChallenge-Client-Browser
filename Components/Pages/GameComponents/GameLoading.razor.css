@@ -80,7 +80,7 @@
 .splash-bar {
     height: 100%;
     width: 50%;
-    background: linear-gradient(90deg, transparent, #74c0fc, transparent);
+    background: linear-gradient(90deg, transparent, var(--accent-info-blue), transparent);
     border-radius: 2px;
     animation: splash-sweep 1.4s ease-in-out infinite;
 }

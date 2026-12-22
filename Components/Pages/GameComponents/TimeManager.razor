@@ -50,19 +50,22 @@
             </div>
         </div>
         <div class="time-manager-controls">
-            <button class="time-manager-control-btn" 
+            <button class="btn btn-outline-secondary time-manager-control-btn"
+                    type="button"
                     disabled="@(!CanPlay)" 
                     @onclick="OnPlay"
                     title="Play">
                 <PlayIcon Width="20" Height="20" />
             </button>
-            <button class="time-manager-control-btn" 
+            <button class="btn btn-outline-secondary time-manager-control-btn"
+                    type="button"
                     disabled="@(!CanPause)" 
                     @onclick="OnPause"
                     title="Pause">
                 <PauseIcon Width="20" Height="20" />
             </button>
-            <button class="time-manager-control-btn" 
+            <button class="btn btn-outline-secondary time-manager-control-btn"
+                    type="button"
                     disabled="@(!CanFastForward)" 
                     @onclick="OnFastForward"
                     title="Fast Forward">

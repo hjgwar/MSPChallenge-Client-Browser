@@ -28,19 +28,19 @@
 
 .ws-console-title {
     font-weight: 600;
-    color: #74c0fc;
+    color: var(--accent-info-blue);
     letter-spacing: 0.06em;
 }
 
 .ws-console-count {
-    color: #6c757d;
+    color: var(--bs-secondary);
     flex: 1;
 }
 
 .ws-console-clear {
     background: none;
     border: 1px solid rgba(255,255,255,0.15);
-    color: #6c757d;
+    color: var(--bs-secondary);
     
     padding: 1px 6px;
     border-radius: 3px;
@@ -49,7 +49,7 @@
 }
 
 .ws-console-clear:hover {
-    color: #dee2e6;
+    color: var(--ui-text-secondary);
     border-color: rgba(255,255,255,0.3);
 }
 
@@ -78,20 +78,12 @@
     background: rgba(255,255,255,0.04);
 }
 
-.ws-log-row--selected {
-    background: rgba(116, 192, 252, 0.12);
-}
-
-.ws-log-row--selected:hover {
-    background: rgba(116, 192, 252, 0.18);
-}
-
 .ws-log-row:last-child {
     border-bottom: none;
 }
 
 .ws-log-time {
-    color: #6c757d;
+    color: var(--bs-secondary);
     white-space: nowrap;
     flex-shrink: 0;
 }
@@ -104,43 +96,8 @@
 }
 
 .ws-log-raw {
-    color: #adb5bd;
+    color: var(--ui-text-muted);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-}
-
-.ws-detail-pane {
-    display: flex;
-    flex-direction: column;
-    height: 40%;
-    min-height: 60px;
-    border-bottom: 1px solid rgba(255,255,255,0.1);
-    flex-shrink: 0;
-    background: rgba(22, 27, 34, 0.98);
-}
-
-.ws-detail-header {
-    display: flex;
-    align-items: center;
-    padding: 0.15rem 0.6rem;
-    border-bottom: 1px solid rgba(255,255,255,0.06);
-    flex-shrink: 0;
-    gap: 0.5rem;
-}
-
-.ws-detail-label {
-    letter-spacing: 0.06em;
-    color: #74c0fc;
-    flex: 1;
-}
-
-.ws-detail-body {
-    margin: 0;
-    padding: 0.4rem 0.6rem;
-    overflow: auto;
-    flex: 1;
-    color: #e9ecef;
-    white-space: pre;
-    line-height: 1.45;
 }

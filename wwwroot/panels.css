@@ -112,7 +112,7 @@
     flex-direction: column;
     gap:            0.35rem;
     max-height:     40vh;
-    background:     rgba(255, 255, 255, 0.02);
+    background:     var(--glass-bg-subtle);
     overflow-y:     auto;
 }
 
@@ -140,8 +140,7 @@
     padding: 0.32rem 0.75rem;
     font-weight: 600;
     letter-spacing: 0.06em;
-    color: #adb5bd;
-    background: rgba(255,255,255,0.055);
+    color: var(--ui-text-muted);
     cursor: pointer;
     user-select: none;
     list-style: none;
@@ -163,6 +162,14 @@
 
 .panel-collapsible-section:not([open]) > .panel-collapsible-section-hdr::before {
     transform: rotate(-90deg);
+}
+
+/* A collapsible section nested inside another one (e.g. a category >
+   subcategory layer tree) is indented to keep the hierarchy visible, while
+   reusing the exact same header look and rotating-chevron behaviour at
+   every nesting level — no separate class set needed per level. */
+.panel-collapsible-section .panel-collapsible-section {
+    margin-left: 0.5rem;
 }
 
 /* Bar tooltip: one element on <body>, positioned by kpi-dashboard.js */

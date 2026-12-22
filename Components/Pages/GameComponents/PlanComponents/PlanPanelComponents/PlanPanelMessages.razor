@@ -19,23 +19,23 @@
             {
                 var isOwnTeam = message.CountryId.HasValue && message.CountryId.Value == UserSessionService.User.Country.Id;
                 var messageDotColour = PlanMessageDotColour(message.CountryId);
-                <div class="plan-message-row @(isOwnTeam ? "plan-message-row--own" : "plan-message-row--other")">
-                    <div class="plan-message-bubble">
-                        <div class="plan-message-meta">
-                            <span class="user-dot plan-message-dot" style="background:@messageDotColour" title="@message.CountryName"></span>
-                            <span class="plan-message-sender">@(!string.IsNullOrWhiteSpace(message.UserName) ? message.UserName : message.CountryName)</span>
+                <div class="d-flex @(isOwnTeam ? "justify-content-end" : "justify-content-start")">
+                    <div class="plan-message-bubble bg-light text-dark rounded-4 shadow-sm p-2">
+                        <div class="d-flex align-items-baseline gap-2 mb-1">
+                            <span class="user-dot align-self-center" style="background:@messageDotColour" title="@message.CountryName"></span>
+                            <span class="fw-bold text-primary">@(!string.IsNullOrWhiteSpace(message.UserName) ? message.UserName : message.CountryName)</span>
                             @if (message.SentAt is not null)
                             {
-                                <span class="plan-message-time">@FormatPlanMessageTime(message.SentAt.Value)</span>
+                                <span class="small text-secondary text-nowrap">@FormatPlanMessageTime(message.SentAt.Value)</span>
                             }
                         </div>
-                        <div class="plan-message-text">@message.Message</div>
+                        <div class="plan-message-text text-break">@message.Message</div>
                     </div>
                 </div>
             }
         }
     </div>
-    <div class="plan-message-panel-composer">
+    <div class="plan-message-panel-composer d-flex gap-2 p-2">
         <input class="form-control form-control-sm"
                 type="text"
                 placeholder="Write message..."
@@ -43,13 +43,13 @@
                 @bind:event="oninput"
                 @onkeydown="HandlePlanMessageKeyDown"
                 disabled="@_sendingPlanMessage" />
-        <button class="plan-message-send"
+        <button class="btn btn-outline-secondary"
                 type="button"
                 @onclick="SendPlanMessageAsync"
                 disabled="@(!CanSendPlanMessage)">Send</button>
     </div>
     @if (!string.IsNullOrWhiteSpace(_planMessageSendError))
     {
-        <div class="plan-message-send-error">@_planMessageSendError</div>
+        <div class="text-danger px-2 pb-2">@_planMessageSendError</div>
     }
 </div>

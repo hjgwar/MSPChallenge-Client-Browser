@@ -1,16 +1,4 @@
 /* Plan detail panel */
-.plan-detail-panel-title {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    padding: 0.4rem 0.55rem 0.3rem 0.75rem;
-    border-bottom: 1px solid rgba(255,255,255,0.12);
-    border-radius: 0.5rem 0.5rem 0 0;
-    flex-shrink: 0;
-}
-
 .plan-detail-header {
     display: flex;
     align-items: flex-start;
@@ -46,37 +34,6 @@
     border-bottom: none;
 }
 
-.plan-detail-section-hdr {
-    display: flex;
-    align-items: center;
-    padding: 0.32rem 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    color: #adb5bd;
-    background: rgba(255,255,255,0.055);
-    cursor: pointer;
-    user-select: none;
-    list-style: none;
-    gap: 0.3rem;
-}
-
-.plan-detail-section-hdr::-webkit-details-marker { 
-    display: none; 
-}
-
-.plan-detail-section-hdr::before {
-    content: '\25BC';
-    transition: transform 0.15s;
-}
-
-.plan-detail-section[open] > .plan-detail-section-hdr::before {
-    transform: rotate(0deg);
-}
-
-.plan-detail-section:not([open]) > .plan-detail-section-hdr::before {
-    transform: rotate(-90deg);
-}
-
 .plan-detail-section-body {
     padding: 0.35rem 0.75rem 0.4rem;
     display: flex;
@@ -87,28 +44,6 @@
 /* Plan state section must stay visible so the state picker popup can escape its bounds */
 .plan-detail-section--state {
     overflow: visible;
-}
-
-.plan-detail-panel > .plan-edit-btn {
-    display: block;
-    width: calc(100% - 1.5rem);
-    margin: 0.55rem 0.75rem;
-    padding: 0.45rem 0;
-    background: rgba(255,255,255,0.07);
-    border: 1px solid rgba(255,255,255,0.18);
-    border-radius: 0.35rem;
-    color: #dee2e6;
-    font-weight: 500;
-    cursor: pointer;
-    text-align: center;
-    transition: background 0.15s, border-color 0.15s;
-    flex-shrink: 0;
-}
-
-.plan-detail-panel > .plan-edit-btn:hover {
-    background: rgba(255,255,255,0.13);
-    border-color: rgba(255,255,255,0.28);
-    color: #f8f9fa;
 }
 
 .plan-detail-scroll {
@@ -135,59 +70,12 @@
 /* Error / status messages */
 .plan-edit-error {
     margin: 0.3rem 0.75rem 0;
-    color: #ff8080;
 }
 
 .plan-edit-status {
     margin: 0.3rem 0.75rem 0;
-    color: #adb5bd;
+    color: var(--ui-text-muted);
     text-align: center;
-}
-
-/* Cancel / Accept footer */
-.plan-edit-footer {
-    display: flex;
-    gap: 0.5rem;
-    padding: 0.55rem 0.75rem;
-    flex-shrink: 0;
-}
-
-.plan-edit-footer-btn {
-    flex: 1;
-    padding: 0.4rem 0;
-    border-radius: 0.35rem;
-    font-family: inherit;
-    font-weight: 500;
-    cursor: pointer;
-    transition: background 0.12s, border-color 0.12s;
-}
-
-.plan-edit-footer-btn:disabled {
-    opacity: 0.4;
-    cursor: default;
-}
-
-.plan-edit-footer-btn--cancel {
-    background: rgba(255,255,255,0.07);
-    border: 1px solid rgba(255,255,255,0.18);
-    color: #dee2e6;
-}
-
-.plan-edit-footer-btn--cancel:hover:not(:disabled) {
-    background: rgba(255,255,255,0.13);
-    border-color: rgba(255,255,255,0.28);
-    color: #f8f9fa;
-}
-
-.plan-edit-footer-btn--accept {
-    background: rgba(40,167,69,0.2);
-    border: 1px solid rgba(40,167,69,0.35);
-    color: #69db7c;
-}
-
-.plan-edit-footer-btn--accept:hover:not(:disabled) {
-    background: rgba(40,167,69,0.35);
-    border-color: rgba(40,167,69,0.5);
 }
 
 /* The policies section must not clip its side-panel when picker is open */

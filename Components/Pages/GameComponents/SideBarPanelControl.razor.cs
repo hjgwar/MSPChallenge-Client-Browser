@@ -69,6 +69,6 @@ public partial class SideBarPanelControl : IDisposable
     {
         string rgba = ConversionUtils.HexToRGB(UserSessionService.User.Country.Color,
             GameUIStateService.OnlineUsersPanelOpen ? 0.40 : 0.20);
-        return $"background:{rgba};color:#fff;";
+        return $"background:{rgba};";
     }
 }

@@ -33,7 +33,7 @@
 }
 
 .legend-layer-name {
-    color: #adb5bd;
+    color: var(--ui-text-muted);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -44,7 +44,7 @@
     align-items: center;
     justify-content: center;
     cursor: grab;
-    color: #6c757d;
+    color: var(--bs-secondary);
     flex-shrink: 0;
     opacity: 0.4;
     transition: opacity 0.15s;
@@ -64,7 +64,7 @@
 .legend-hide-btn {
     background: none;
     border: none;
-    color: #adb5bd;
+    color: var(--ui-text-muted);
     line-height: 1;
     padding: 4px 6px;
     border-radius: 3px;
@@ -73,8 +73,8 @@
 }
 
 .legend-hide-btn:hover {
-    background: rgba(220, 53, 69, 0.25);
-    color: #ff6b6b;
+    background: var(--btn-ghost-danger-hover-bg);
+    color: var(--btn-ghost-danger-color);
 }
 
 .legend-row {
@@ -94,7 +94,7 @@
 }
 
 .legend-label {
-    color: #dee2e6;
+    color: var(--ui-text-secondary);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

@@ -6,7 +6,7 @@
             <CancelIcon Width="18" Height="18"/>
         </button>
     </div>
-    <div class="plan-content panel-side-body plan-layer-picker-body">
+    <div class="panel-content panel-side-body plan-layer-picker-body">
         @if (AvailableLayers.Count == 0)
         {
             <div class="panel-side-empty">No editable layers available.</div>
@@ -17,20 +17,20 @@
                 .GroupBy(e => e.Category)
                 .OrderBy(g => g.Key))
             {
-                <details class="layer-cat" open>
-                    <summary class="layer-cat-header">@TitleCase(lcat.Key)</summary>
+                <details class="panel-collapsible-section" open>
+                    <summary class="panel-collapsible-section-hdr">@TitleCase(lcat.Key)</summary>
                     @foreach (var lsub in lcat.GroupBy(e => e.Subcategory).OrderBy(g => g.Key))
                     {
-                        <details class="layer-sub" open>
-                            <summary class="layer-sub-header">@TitleCase(lsub.Key)</summary>
+                        <details class="panel-collapsible-section" open>
+                            <summary class="panel-collapsible-section-hdr">@TitleCase(lsub.Key)</summary>
                             @foreach (var le in lsub)
                             {
                                 var _leSelected = SelectedLayerIds.Contains(le.LayerId);
-                                <div class="plan-policy-item"
-                                        @onclick="@(() => ToggleEditPlanLayerAsync(le.LayerId))">
-                                    <input type="checkbox" class="plan-policy-toggle" checked="@_leSelected" tabindex="-1" />
-                                    <span class="plan-policy-name">@le.DisplayName</span>
-                                </div>
+                                <label class="btn btn-outline-light d-flex align-items-center gap-2 w-100 text-start py-1 px-2 lh-sm">
+                                    <input class="form-check-input m-0 flex-shrink-0" type="checkbox" checked="@_leSelected"
+                                            @onchange="@(() => ToggleEditPlanLayerAsync(le.LayerId))" />
+                                    <span>@le.DisplayName</span>
+                                </label>
                             }
                         </details>
                     }

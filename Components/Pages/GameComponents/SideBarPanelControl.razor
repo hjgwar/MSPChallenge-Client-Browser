@@ -1,41 +1,37 @@
 @using MSPChallenge_Client_Browser.Components.Icons
 <Toasts class="p-3" Messages="messages" Placement="ToastsPlacement.MiddleCenter" />
-<nav class="map-sidebar">
-    <button class="sidebar-btn" title="Home"
+<nav class="map-sidebar position-fixed top-0 start-0 d-flex flex-column align-items-center vh-100 py-2">
+    <button class="btn btn-outline-light sidebar-btn d-flex align-items-center justify-content-center flex-shrink-0" type="button" title="Home"
             @onclick="GameUIStateService.ToggleOptionsPanel">
         <CogWheelIcon Width="18" Height="18" />
     </button>
-    <div class="sidebar-separator"></div>
-    <button class="sidebar-btn" style="@CountryBtnStyle()"
+    <button class="btn btn-outline-light sidebar-btn d-flex align-items-center justify-content-center flex-shrink-0 mt-4" type="button" style="@CountryBtnStyle()"
             title="Online users"
             @onclick="GameUIStateService.ToggleOnlineUsersPanel">
         <UsersIcon Width="18" Height="18" />
     </button>
-    <div class="sidebar-separator"></div>
-    <button class="sidebar-btn @(GameUIStateService.PlansPanelOpen ? "sidebar-btn--active" : "")" title="Plans"
+    <button class="btn btn-outline-light sidebar-btn d-flex align-items-center justify-content-center flex-shrink-0 mt-4 @(GameUIStateService.PlansPanelOpen ? "sidebar-btn--active" : "")" type="button" title="Plans"
             @onclick="GameUIStateService.TogglePlansPanel">
         <DocumentIcon Width="18" Height="18" />
     </button>
-    <button class="sidebar-btn @(GameUIStateService.CreatePlanOpen ? "sidebar-btn--active" : "")" title="New plan"
+    <button class="btn btn-outline-light sidebar-btn d-flex align-items-center justify-content-center flex-shrink-0 @(GameUIStateService.CreatePlanOpen ? "sidebar-btn--active" : "")" type="button" title="New plan"
             @onclick="GameUIStateService.ToggleCreatePlanPanel">
         <AddNewIcon Width="18" Height="18" />
     </button>
-    <div class="sidebar-separator"></div>
-    <button id="dependencies-button" class="sidebar-btn" title="Dependencies"
+    <button id="dependencies-button" class="btn btn-outline-light sidebar-btn d-flex align-items-center justify-content-center flex-shrink-0 mt-4" type="button" title="Dependencies"
             @onclick="OpenDependenciesPage">
         <NetworkGraphIcon Width="18" Height="18" />
     </button>
-    <button id="kpidashboard-button" class="sidebar-btn" title="KPI Dashboard"
+    <button id="kpidashboard-button" class="btn btn-outline-light sidebar-btn d-flex align-items-center justify-content-center flex-shrink-0" type="button" title="KPI Dashboard"
             @onclick="OpenKpiDashboardPage">
         <BarChartIcon Width="18" Height="18" />
     </button>
-    <div class="sidebar-separator"></div>
-    <button id="layers-button" class="sidebar-btn @(GameUIStateService.LayerPanelOpen ? "sidebar-btn--active" : "")"
-            title="Layers"
+    <button id="layers-button" class="btn btn-outline-light sidebar-btn d-flex align-items-center justify-content-center flex-shrink-0 mt-4 @(GameUIStateService.LayerPanelOpen ? "sidebar-btn--active" : "")"
+            type="button" title="Layers"
             @onclick="GameUIStateService.ToggleLayerPanel">
         <LayersIcon Width="18" Height="18" />
     </button>
-    <button id="legend-button" class="sidebar-btn @(GameUIStateService.LegendPanelOpen ? "sidebar-btn--active" : "")" title="Legend"
+    <button id="legend-button" class="btn btn-outline-light sidebar-btn d-flex align-items-center justify-content-center flex-shrink-0 @(GameUIStateService.LegendPanelOpen ? "sidebar-btn--active" : "")" type="button" title="Legend"
             @onclick="GameUIStateService.ToggleLegendPanel">
         <ToggleListIcon Width="18" Height="18" />
     </button>

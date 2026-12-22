@@ -28,7 +28,9 @@
                         </a>
                     }
                 </span>
-                <button class="legend-hide-btn" title="Hide layer" @onclick="@(async () => await ToggleLayerAsync(entry, false))">&#10005;</button>
+                <button class="legend-hide-btn" title="Hide layer" @onclick="@(async () => await ToggleLayerAsync(entry, false))">
+                    <CancelIcon Width="14" Height="14" />
+                </button>
             </div>
             @foreach (TypeDef td in entry.TypeDefs)
             {

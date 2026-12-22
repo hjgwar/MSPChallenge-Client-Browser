@@ -237,7 +237,7 @@ function buildTutorial() {
                 disableButton(nextBtn);
         
                 const onLayerChange = (e) => {
-                    if (e.target && e.target.matches('.layer-panel-row input[type="checkbox"]')) {
+                    if (e.target && e.target.matches('.form-check-input')) {
                         enableButton(nextBtn);
                     }
                 };

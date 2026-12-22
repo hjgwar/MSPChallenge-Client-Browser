@@ -24,8 +24,8 @@
     @foreach (PlanState state in (PlanState[])Enum.GetValues(typeof(PlanState)))
     {
         var _statePlans = _visiblePlans.GetValueOrDefault(state, []);
-        <details class="plan-group" open>
-            <summary class="plan-group-header">
+        <details class="panel-collapsible-section plan-group" open>
+            <summary class="panel-collapsible-section-hdr plan-group-header">
                 @PlanStates.PlanStateLabel(state)
                 <span class="plan-group-count">@_statePlans.Count</span>
             </summary>
@@ -65,7 +65,7 @@
                         <span class="plan-name">@plan.Name</span>
                         @if (_planIssueSeverity.TryGetValue(plan.PlanId, out var _planBadgeSev))
                         {
-                            <span class="plan-issue-badge plan-issue-badge--@_planBadgeSev.ToLowerInvariant()"
+                            <span class="plan-issue-badge text-@SeverityBadgeVariant(_planBadgeSev)"
                                 title="Has @_planBadgeSev.ToLowerInvariant() issues">
                                 <WarningIcon />
                             </span>

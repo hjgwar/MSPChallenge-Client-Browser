@@ -32,13 +32,13 @@
 
 .game-bar-plan-time-label {
     font-weight: 600;
-    color: #adb5bd;
+    color: var(--ui-text-muted);
     letter-spacing: 0.05em;
 }
 
 .game-bar-plan-time-date {
     font-weight: 700;
-    color: #FFD700;
+    color: var(--accent-gold);
     letter-spacing: 0.02em;
 }
 
@@ -48,46 +48,30 @@
     width: 100%;
 }
 
+/* Bootstrap's .btn-outline-secondary (tokenized in app.css) handles the
+   resting/hover look; only the compact sizing and the gold "active view
+   mode" variant are bespoke (Bootstrap's own .active has no gold scheme). */
 .plan-mode-btn {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.22rem;
-    padding: 0.3rem 0.3rem 0.28rem;
-    background: rgba(255,255,255,0.07);
-    border: 1px solid rgba(255,255,255,0.12);
-    border-radius: 0.35rem;
-    color: #adb5bd;
-    cursor: pointer;
-    line-height: 1;
+    --bs-btn-padding-y: 0.3rem;
+    --bs-btn-padding-x: 0.3rem;
     letter-spacing: 0.04em;
-    transition: background 0.15s, color 0.15s, border-color 0.15s;
+    line-height: 1;
     white-space: nowrap;
     min-width: 0;
 }
 
-.plan-mode-btn svg {
-    width: 22px;
-    height: 22px;
-    flex-shrink: 0;
-}
-
-.plan-mode-btn:hover {
-    background: rgba(255,255,255,0.12);
-    color: #dee2e6;
-    border-color: rgba(255,255,255,0.22);
-}
-
 .plan-mode-btn--active {
-    background: rgba(255, 215, 0, 0.14);
-    border-color: rgba(255, 215, 0, 0.45);
-    color: #FFD700;
+    --bs-btn-color:              var(--accent-gold);
+    --bs-btn-bg:                 rgba(var(--accent-gold-rgb), 0.14);
+    --bs-btn-border-color:       rgba(var(--accent-gold-rgb), 0.45);
+    --bs-btn-hover-color:        var(--accent-gold);
+    --bs-btn-hover-bg:           rgba(var(--accent-gold-rgb), 0.14);
+    --bs-btn-hover-border-color: rgba(var(--accent-gold-rgb), 0.45);
 }
 
 .game-bar-clock {
     flex-shrink: 0;
-    color: #adb5bd;
+    color: var(--ui-text-muted);
     display: flex;
     align-items: center;
 }
@@ -102,7 +86,7 @@
 
 .game-bar-date {
     font-weight: 600;
-    color: #f8f9fa;
+    color: var(--ui-text);
     text-align: center;
     letter-spacing: 0.01em;
 }
@@ -114,7 +98,7 @@
 }
 
 .game-bar-year {
-    color: #adb5bd;
+    color: var(--ui-text-muted);
     flex-shrink: 0;
 }
 
@@ -128,7 +112,7 @@
 
 .game-bar-fill {
     height: 100%;
-    background: rgba(116,192,252,0.6);
+    background: rgba(var(--accent-info-blue-rgb), 0.6);
     border-radius: 2px;
     pointer-events: none;
 }
@@ -138,7 +122,7 @@
     top: -4px;
     width: 2px;
     height: 12px;
-    background: #74c0fc;
+    background: var(--accent-info-blue);
     border-radius: 1px;
     transform: translateX(-50%);
     pointer-events: none;
@@ -149,11 +133,11 @@
     top: -5px;
     width: 2px;
     height: 14px;
-    background: #FFD700;
+    background: var(--accent-gold);
     border-radius: 1px;
     transform: translateX(-50%);
     pointer-events: none;
-    box-shadow: 0 0 4px rgba(255, 215, 0, 0.6);
+    box-shadow: 0 0 4px rgba(var(--accent-gold-rgb), 0.6);
 }
 
 .game-bar-state {
@@ -169,12 +153,12 @@
     font-weight: 600;
     
     letter-spacing: 0.06em;
-    color: #adb5bd;
+    color: var(--ui-text-muted);
 }
 
 .game-bar-timeleft {
     font-weight: 600;
-    color: #f8f9fa;
+    color: var(--ui-text);
     font-variant-numeric: tabular-nums;
 }
 
@@ -191,10 +175,10 @@
 }
 
 .game-bar-state--clickable:focus-visible {
-    outline: 2px solid rgba(116, 192, 252, 0.9);
+    outline: 2px solid rgba(var(--accent-info-blue-rgb), 0.9);
     outline-offset: 2px;
 }
 
 .game-bar-state--clickable:hover {
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--btn-ghost-hover-bg);
 }

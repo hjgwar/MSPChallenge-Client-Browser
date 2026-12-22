@@ -24,10 +24,10 @@
         </div>
         @if (UserSessionService.IsAdmin)
         {
-            <div class="game-bar-state game-bar-state--clickable" @onclick="ToggleTimeManager">
+            <button type="button" class="game-bar-state game-bar-state--clickable" @onclick="ToggleTimeManager">
                 <div class="game-bar-state-label">@ConversionUtils.GameStateLabel(GameSessionService.GameState)</div>
                 <div class="game-bar-timeleft">@ConversionUtils.FormatTimeLeft(GameSessionService.EraTimeLeft)</div>
-            </div>
+            </button>
         }
         else
         {
@@ -46,19 +46,22 @@
                 <span class="game-bar-plan-time-date">@GameSessionService.MonthToDate(GameSessionService.SelectedPlan.StartDate)</span>
             </div>
             <div class="game-bar-plan-modes">
-                <button class="plan-mode-btn @(GameUIStateService.PlanViewMode == PlanViewMode.Original ? "plan-mode-btn--active" : "")"
+                <button class="btn btn-outline-secondary plan-mode-btn d-flex flex-column align-items-center gap-1 flex-fill @(GameUIStateService.PlanViewMode == PlanViewMode.Original ? "plan-mode-btn--active" : "")"
+                        type="button"
                         title="Show original data only"
                         @onclick="@(async () => await SetPlanViewModeAsync(PlanViewMode.Original))">
                         <ViewChangesIcon Width="22" Height="22" AlternateColour2="#919191" />
                     <span>Original</span>
                 </button>
-                <button class="plan-mode-btn @(GameUIStateService.PlanViewMode == PlanViewMode.AfterChanges ? "plan-mode-btn--active" : "")"
+                <button class="btn btn-outline-secondary plan-mode-btn d-flex flex-column align-items-center gap-1 flex-fill @(GameUIStateService.PlanViewMode == PlanViewMode.AfterChanges ? "plan-mode-btn--active" : "")"
+                        type="button"
                         title="Show base data with plan changes applied"
                         @onclick="@(async () => await SetPlanViewModeAsync(PlanViewMode.AfterChanges))">
                     <ViewChangesIcon Width="22" Height="22" />
                     <span>After changes</span>
                 </button>
-                <button class="plan-mode-btn @(GameUIStateService.PlanViewMode == PlanViewMode.ChangesOnly ? "plan-mode-btn--active" : "")"
+                <button class="btn btn-outline-secondary plan-mode-btn d-flex flex-column align-items-center gap-1 flex-fill @(GameUIStateService.PlanViewMode == PlanViewMode.ChangesOnly ? "plan-mode-btn--active" : "")"
+                        type="button"
                         title="Show plan changes only, without base data"
                         @onclick="@(async () => await SetPlanViewModeAsync(PlanViewMode.ChangesOnly))">
                     <ViewChangesIcon Width="22" Height="22" AlternateColour1="#919191" />

@@ -1,21 +1,21 @@
 @inherits GameComponentBase
 @using MSPChallenge_Client_Browser.Components.Icons
-<div class="panel panel-side plan-policy-panel">
+<div class="panel panel-side">
     <div class="panel-title panel-side-header">
         Policy Picker 
         <button class="panel-close-btn" type="button" title="Close" @onclick="TogglePolicyPicker">
             <CancelIcon Width="18" Height="18"/>
         </button>
     </div>
-    <div class="panel-content panel-side-body plan-policy-picker-body">
+    <div class="panel-content panel-side-body">
         @foreach (PolicySetting policy in GameSessionService.AvailablePolicies)
         {
             var isSelected = _editPolicyTypes.Contains(policy.PolicyType);
-            <div class="plan-policy-item @(!policy.Enabled ? "plan-policy-item--disabled" : "")"
-                    @onclick="@(policy.Enabled ? async () => await TogglePolicyType(policy.PolicyType) : (Func<Task>)(() => Task.CompletedTask))" >
-                <input type="checkbox" class="plan-policy-toggle" checked="@isSelected" disabled="@(!policy.Enabled)" tabindex="-1" />
-                <span class="plan-policy-name">@policy.DisplayName</span>
-            </div>
+            <label class="btn btn-outline-light d-flex align-items-center gap-2 w-100 text-start py-1 px-2 lh-sm @(!policy.Enabled ? "disabled" : "")">
+                <input class="form-check-input m-0 flex-shrink-0" type="checkbox" checked="@isSelected" disabled="@(!policy.Enabled)"
+                        @onchange="@(() => TogglePolicyType(policy.PolicyType))" />
+                <span>@policy.DisplayName</span>
+            </label>
         }
     </div>
 </div>
