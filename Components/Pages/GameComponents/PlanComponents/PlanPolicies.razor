@@ -1,16 +1,44 @@
 @inherits GameComponentBase
 @using MSPChallenge_Client_Browser.Components.Pages.GameComponents.PlanComponents.PlanPanelComponents
 @using MSPChallenge_Client_Browser.Components.Icons
+<div class="plan-detail-policies-list d-flex flex-column gap-1 overflow-y-auto pe-auto">
     @{
-        IEnumerable<string>? _displayedPolicies = _editMode
-            ? (IEnumerable<string>)GameSessionService.AvailablePolicies
-                    .Where(ap => _editPolicyTypes.Contains(ap.PolicyType))
-                    .Select(ap => ap.DisplayName)
-                    .ToList()
-            : _detailPlan.PolicyNames;
+        var _displayedPolicyNames = GameUIStateService.EditMode
+            ? _editPolicyTypes
+                .Select(pt => GameSessionService.AvailablePolicies.FirstOrDefault(ap => ap.PolicyType == pt)?.DisplayName)
+                .OfType<string>()
+                .OrderBy(n => n)
+                .ToList()
+            : _detailPlan.PolicyNames.ToList();
     }
-    @if (_displayedPolicies is not null) {
-        @foreach (var pname in _displayedPolicies)
+    @if (GameUIStateService.EditMode)
+    {
+        @foreach (var _editPolicyType in _editPolicyTypes.OrderBy(pt => GameSessionService.AvailablePolicies.FirstOrDefault(ap => ap.PolicyType == pt)?.DisplayName ?? ""))
+        {
+            var _editPolicyName = GameSessionService.AvailablePolicies.FirstOrDefault(ap => ap.PolicyType == _editPolicyType)?.DisplayName ?? _editPolicyType;
+            bool _isPolicyToolActive = _policyToolPolicyType == _editPolicyType;
+            <button class="btn btn-outline-light d-flex align-items-center gap-2 w-100 text-start py-1 px-2 lh-sm @(_isPolicyToolActive ? "active" : "")"
+                    type="button" title="Open policy tool"
+                    @onclick="@(async () => await OpenPolicyToolAsync(_editPolicyType))">
+                <StarIcon />
+                <span>@_editPolicyName</span>
+                @if (_isPolicyToolActive)
+                {
+                    <PencilIcon />
+                }
+            </button>
+        }
+    }
+    else
+    {
+        if (_displayedPolicyNames.Count == 0)
+        {
+            <div class="d-flex align-items-center gap-2 text-light text-opacity-75 lh-sm">
+                <StarIcon />
+                <span>No policies</span>
+            </div>
+        }
+        @foreach (var pname in _displayedPolicyNames)
         {
             <div class="d-flex align-items-center gap-2 text-light text-opacity-75 lh-sm">
                 <StarIcon />
@@ -18,17 +46,18 @@
             </div>
         }
     }
-    @if (_editMode)
-    {
-        <div class="position-relative overflow-visible">
-            @if (_policyPickerOpen)
-            {
-                <PlanPanelPolicyPicker SelectedPolicyTypes="@_editPolicyTypes" 
-                                       OnTogglePolicyType="@OnTogglePolicyType" 
-                                       OnClose="@TogglePolicyPicker" />
-            }
-            <button class="btn btn-outline-secondary w-100 mt-1 py-1 px-2" type="button" disabled="@EditSaving" @onclick="TogglePolicyPicker">
-                Add or remove policies
-            </button>
-        </div>
-    }
+</div>
+@if (GameUIStateService.EditMode)
+{
+    <div class="position-relative overflow-visible">
+        @if (_policyPickerOpen)
+        {
+            <PlanPanelPolicyPicker SelectedPolicyTypes="@_editPolicyTypes" 
+                                   OnTogglePolicyType="@OnTogglePolicyType" 
+                                   OnClose="@TogglePolicyPicker" />
+        }
+        <button class="btn btn-outline-secondary w-100 mt-1 py-1 px-2" type="button" disabled="@EditSaving" @onclick="TogglePolicyPicker">
+            Add or remove policies
+        </button>
+    </div>
+}
