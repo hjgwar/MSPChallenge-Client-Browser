@@ -10,13 +10,6 @@
             : _detailPlan.PolicyNames;
     }
     @if (_displayedPolicies is not null) {
-        @if (_displayedPolicies.Count() == 0)
-        {
-            <div class="d-flex align-items-center gap-2 text-light text-opacity-75 lh-sm">
-                <StarIcon />
-                <span>No policies</span>
-            </div>
-        }
         @foreach (var pname in _displayedPolicies)
         {
             <div class="d-flex align-items-center gap-2 text-light text-opacity-75 lh-sm">

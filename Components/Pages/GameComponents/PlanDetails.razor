@@ -73,15 +73,15 @@
             <div class="plan-edit-status">Saving changes&#8230;</div>
         }
         <div class="plan-edit-footer">
-            <button class="plan-edit-footer-btn plan-edit-footer-btn--cancel"
+            <button class="btn btn-secondary w-50"
                     type="button" disabled="@_editSaving"
                     @onclick="CancelEditAsync">
-                &#8249; Cancel
+                Cancel
             </button>
-            <button class="plan-edit-footer-btn plan-edit-footer-btn--accept"
+            <button class="btn btn-primary w-50"
                     type="button" disabled="@_editSaving"
                     @onclick="SavePlanAsync">
-                Accept &#8250;
+                Accept
             </button>
         </div>
     }

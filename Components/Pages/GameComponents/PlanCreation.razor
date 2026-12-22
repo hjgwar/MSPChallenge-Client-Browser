@@ -45,11 +45,11 @@
         <div class="plan-edit-error text-danger">@_createPlanError</div>
     }
     <div class="plan-edit-footer">
-        <button class="plan-edit-footer-btn plan-edit-footer-btn--cancel" type="button" disabled="@_createPlanSaving" @onclick="ClosePanel">
-            &#8249; Cancel
+        <button class="btn btn-secondary w-50" type="button" disabled="@_createPlanSaving" @onclick="ClosePanel">
+            Cancel
         </button>
-        <button class="plan-edit-footer-btn plan-edit-footer-btn--accept" type="button" disabled="@(_createPlanSaving || string.IsNullOrWhiteSpace(_createPlanName))" @onclick="CreatePlanAsync">
-            @if (_createPlanSaving) { <span>Creating&#8230;</span> } else { <span>Accept &#8250;</span> }
+        <button class="btn btn-primary w-50" type="button" disabled="@(_createPlanSaving || string.IsNullOrWhiteSpace(_createPlanName))" @onclick="CreatePlanAsync">
+            @if (_createPlanSaving) { <span>Creating&#8230;</span> } else { <span>Accept</span> }
         </button>
     </div>
 </div>
