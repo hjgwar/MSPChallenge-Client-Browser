@@ -18,15 +18,15 @@
         </select>
     </div>
     <div class="plan-edit-footer">
-        <button class="plan-edit-footer-btn plan-edit-footer-btn--cancel" type="button"
+        <button class="btn btn-secondary w-50" type="button"
                 disabled="@PlanStateSending"
                 @onclick="OnCloseThisPanel">
-            &#8249; Cancel
+            Cancel
         </button>
-        <button class="plan-edit-footer-btn plan-edit-footer-btn--accept" type="button"
+        <button class="btn btn-primary w-50" type="button"
                 disabled="@PlanStateSending"
                 @onclick="SetPlanStateAsync">
-            Accept &#8250;
+            Accept
         </button>
     </div>
 </div>

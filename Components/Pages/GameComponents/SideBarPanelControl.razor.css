@@ -5,7 +5,6 @@
     z-index: 9100;
     background: var(--glass-bg-dark);
     backdrop-filter: var(--glass-blur);
-    box-shadow: 2px 0 10px rgba(0,0,0,0.5);
     gap: 0.8rem;
 }
 

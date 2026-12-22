@@ -1,11 +1,6 @@
 /* Layer selection panel */
 .layer-panel {
-    width: 100%;
-    box-sizing: border-box;
     height: 45vh;
-    min-height: 2.5rem;
-    resize: vertical;
-    margin-bottom: 0.5rem;
 }
 
 /* Top-level category groups and nested subcategory groups both get this

@@ -35,6 +35,7 @@
    --glass-radius:         1rem;
    --glass-radius-title:   var(--glass-radius) var(--glass-radius) 0 0;  /* top corners only */
    --glass-border:         1px solid rgba(255, 255, 255, 0.08);
+   --glass-swatch-border:  1px solid rgba(255, 255, 255, 0.2);  /* small colour dot/swatch outline (user-dot, legend-swatch) */
    --glass-sep:            1px solid rgba(255, 255, 255, 0.12);
 
    /* Accent colours (buttons, headers, active borders, KPI range slider, highlights) */
@@ -83,6 +84,12 @@
    --btn-secondary-hover-bg:     rgba(var(--bs-light-rgb), 0.10);
    --btn-secondary-hover-border: rgba(var(--bs-light-rgb), 0.25);
    --btn-secondary-hover-color:  var(--ui-text);
+
+   /* Primary action button (Accept/Save) — solid light fill, dark text */
+   --btn-primary-bg:             rgb(245, 245, 245);
+   --btn-primary-color:          var(--bs-dark);
+   --btn-primary-hover-bg:       rgb(225, 225, 225);
+   --btn-primary-hover-color:    var(--bs-dark);
 
    --btn-ghost-color:            var(--ui-text-secondary);
    --btn-ghost-hover-bg:         rgba(var(--bs-light-rgb), 0.06);

@@ -1,8 +1,8 @@
 @using MSPChallenge_Client_Browser.Components.Icons
 @if (IsVisible)
 {
-    <div class="panel map-popup" style="left:@(X)px;top:@(Y)px">
-        <div class="panel-title map-popup-header">
+    <div class="panel map-popup position-fixed" style="left:@(X)px;top:@(Y)px">
+        <div class="panel-title map-popup-header d-flex align-items-center gap-2 flex-shrink-0">
             @LayerName 
             <button class="panel-close-btn" @onclick="ClosePopupAsync">
                 <CancelIcon Width="18" Height="18"/>
@@ -11,7 +11,7 @@
         <div class="map-popup-body">
             @if (Properties.Count == 0)
             {
-                <div class="map-popup-empty">No properties available</div>
+                <div class="map-popup-empty fst-italic">No properties available</div>
             }
             else
             {

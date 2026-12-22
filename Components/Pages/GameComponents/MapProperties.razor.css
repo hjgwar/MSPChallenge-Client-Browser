@@ -1,18 +1,14 @@
-/* Map properties popup â€" bottom-right floating card */
+/* Map properties popup — bottom-right floating card. Position is a utility
+   (position-fixed); left/top are set dynamically via inline style. */
 .map-popup {
-    position: fixed;
     z-index: 2000;
     width: 260px;
     max-height: 60vh;
 }
 
 .map-popup-header {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
     padding: 0.45rem 0.65rem 0.4rem;
     border-bottom: var(--glass-sep);
-    flex-shrink: 0;
 }
 
 .map-popup-body {
@@ -22,7 +18,6 @@
 
 .map-popup-empty {
     color: var(--ui-text-muted);
-    font-style: italic;
     padding: 0.25rem 0;
 }
 

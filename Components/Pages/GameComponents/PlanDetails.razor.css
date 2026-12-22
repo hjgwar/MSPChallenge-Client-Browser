@@ -1,44 +1,7 @@
-/* Plan detail panel */
-.plan-detail-header {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.4rem;
-    padding: 0.5rem 0.55rem 0.5rem 0.75rem;
-    border-bottom: 1px solid rgba(255,255,255,0.10);
-    flex-shrink: 0;
-}
-
-.plan-detail-header-body {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.15rem;
-}
-
-.plan-detail-header .user-dot {
-    align-self: flex-start;
-    margin-top: 3px;
-}
-
-.plan-detail-section {
-    border-bottom: 1px solid rgba(255,255,255,0.07);
-    overflow: hidden;
-}
-
+/* Plan detail panel — shared shell (header/section/scroll base) lives in
+   panels.css; only PlanDetails-specific overrides remain here. */
 .plan-detail-section--communication {
     overflow: visible;
-}
-
-.plan-detail-section:last-of-type {
-    border-bottom: none;
-}
-
-.plan-detail-section-body {
-    padding: 0.35rem 0.75rem 0.4rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.28rem;
 }
 
 /* Plan state section must stay visible so the state picker popup can escape its bounds */
@@ -46,16 +9,14 @@
     overflow: visible;
 }
 
+/*
+ * The margin-left + padding-left trick extends the overflow clipping rect
+ * 340 px to the left so absolutely-positioned side panels (chat, approval,
+ * issues, policy picker) that appear to the left of the detail panel are
+ * not clipped by this scroll container. Keep the extended strip click-through
+ * to the map while keeping section children interactive.
+ */
 .plan-detail-scroll {
-    flex: 1;
-    overflow-x: visible;
-    /*
-     * The margin-left + padding-left trick extends the overflow clipping rect
-     * 340 px to the left so absolutely-positioned side panels (chat, approval,
-     * issues, policy picker) that appear to the left of the detail panel are
-     * not clipped by this scroll container. Keep the extended strip click-through
-     * to the map while keeping section children interactive.
-     */
     margin-left: -340px;
     padding-left: 340px;
     width: calc(100% + 340px);

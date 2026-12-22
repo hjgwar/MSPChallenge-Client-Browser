@@ -1,47 +1,6 @@
-/* Plan creation panel */
-
-.plan-detail-header {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.4rem;
-    padding: 0.5rem 0.55rem 0.5rem 0.75rem;
-    border-bottom: 1px solid rgba(255,255,255,0.10);
-    flex-shrink: 0;
-}
-
-.plan-detail-header-body {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.15rem;
-}
-
-.plan-detail-section {
-    border-bottom: 1px solid rgba(255,255,255,0.07);
-    overflow: hidden;
-}
-
-.plan-detail-section:last-of-type {
-    border-bottom: none;
-}
-
-.plan-detail-section-body {
-    padding: 0.35rem 0.75rem 0.4rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.28rem;
-}
-
-.plan-detail-scroll {
-    flex: 1;
-    overflow-x: visible;
-}
-
+/* Plan creation panel — shared shell (header/section/scroll base) lives in
+   panels.css; only PlanCreation-specific bits remain here. */
 .plan-detail-info-row {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
     color: var(--ui-text-secondary);
     line-height: 1.35;
 }

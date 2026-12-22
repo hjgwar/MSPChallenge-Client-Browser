@@ -121,6 +121,15 @@
     padding: 0.2rem 0.15rem;
 }
 
+/* ── Resizable panel stacked in a sidebar column (layers/legend/users) ──── */
+.panel-stack-item {
+    width:         100%;
+    box-sizing:    border-box;
+    min-height:    2.5rem;
+    resize:        vertical;
+    margin-bottom: 0.5rem;
+}
+
 .panel-center-overlay {
     position: fixed;
     top: 0;
@@ -170,6 +179,45 @@
    every nesting level — no separate class set needed per level. */
 .panel-collapsible-section .panel-collapsible-section {
     margin-left: 0.5rem;
+}
+
+/* ── Plan-detail section shell (shared by PlanDetails & PlanCreation) ───── */
+.plan-detail-header {
+    display:       flex;
+    align-items:   flex-start;
+    gap:           0.4rem;
+    padding:       0.5rem 0.55rem 0.5rem 0.75rem;
+    border-bottom: var(--glass-sep);
+    flex-shrink:   0;
+}
+
+.plan-detail-header-body {
+    flex:           1;
+    min-width:      0;
+    display:        flex;
+    flex-direction: column;
+    gap:            0.15rem;
+}
+
+.plan-detail-section {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    overflow:      hidden;
+}
+
+.plan-detail-section:last-of-type {
+    border-bottom: none;
+}
+
+.plan-detail-section-body {
+    padding:        0.35rem 0.75rem 0.4rem;
+    display:        flex;
+    flex-direction: column;
+    gap:            0.28rem;
+}
+
+.plan-detail-scroll {
+    flex:       1;
+    overflow-x: visible;
 }
 
 /* Bar tooltip: one element on <body>, positioned by kpi-dashboard.js */

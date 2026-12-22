@@ -8,14 +8,14 @@
                 <CancelIcon Width="18" Height="18"/>
             </button>
         </div>
-        <div class="panel-content time-manager-content">
-            <div class="time-manager-section">
-                <div class="time-manager-section-title">Remaining planning time</div>
-                <div class="time-manager-time-display">
+        <div class="panel-content d-flex flex-column gap-4 py-4 px-3">
+            <div class="time-manager-section d-flex flex-column gap-2">
+                <div class="time-manager-section-title fw-medium">Remaining planning time</div>
+                <div class="time-manager-time-display d-flex gap-2">
                     @for (int i = 0; i < GameSessionService.ERA_COUNT; i++)
                     {
                         var eraIndex = i; // Capture for lambda
-                        <div class="time-manager-time-block">
+                        <div class="time-manager-time-block flex-fill text-center fw-bold">
                             @if (IsEraEditable(eraIndex) && _eraTimeEditing[eraIndex])
                             {
                                 <input type="text" 
@@ -28,7 +28,7 @@
                             else
                             {
                                 <span @onclick="@(() => OnEraTimeClick(eraIndex))" 
-                                        class="@(IsEraEditable(eraIndex) ? "time-manager-time-editable" : "")">
+                                        class="d-block w-100 @(IsEraEditable(eraIndex) ? "time-manager-time-editable" : "")">
                                     @GetEraTimeDisplay(eraIndex)
                                 </span>
                             }
@@ -36,20 +36,21 @@
                     }
                 </div>
             </div>
-            <div class="time-manager-timeline">
-                <div class="time-manager-timeline-years">
+            <div class="time-manager-timeline d-flex flex-column gap-2">
+                <div class="time-manager-timeline-years d-flex justify-content-between px-1">
                     <span>@GameSessionService.GameStartYear</span>
                     <span>@((GameSessionService.GameStartYear + GameSessionService.GameEraTotalMonths / 12))</span>
                     <span>@((GameSessionService.GameStartYear + GameSessionService.GameEraTotalMonths / 6))</span>
                     <span>@((GameSessionService.GameStartYear + GameSessionService.GameEraTotalMonths / 4))</span>
                     <span>@GameSessionService.GameEndYear</span>
                 </div>
-                <div class="time-manager-timeline-track">
-                    <div class="time-manager-timeline-fill" style="width: @(_timelineProgress)%"></div>
+                <div class="progress time-manager-timeline-track" role="progressbar" aria-label="Remaining planning time"
+                        aria-valuenow="@_timelineProgress" aria-valuemin="0" aria-valuemax="100">
+                    <div class="progress-bar" style="width: @(_timelineProgress)%"></div>
                 </div>
             </div>
         </div>
-        <div class="time-manager-controls">
+        <div class="time-manager-controls d-flex justify-content-center gap-3 p-3">
             <button class="btn btn-outline-secondary time-manager-control-btn"
                     type="button"
                     disabled="@(!CanPlay)" 

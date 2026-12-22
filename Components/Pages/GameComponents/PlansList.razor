@@ -3,13 +3,13 @@
 @inherits GameComponentBase
 <ConfirmDialog @ref="forceUnlockDialog" />
 <div class="panel plans-panel" id="plans-panel-float">
-    <div class="panel-title plans-panel-header plans-panel-drag-handle">
+    <div class="panel-title plans-panel-header plans-panel-drag-handle user-select-none">
         Plans
         <button class="panel-close-btn" title="Close" @onclick="@(() => SetPlansPanelOpen(false))">
             <CancelIcon Width="18" Height="18"/>
         </button>
     </div>
-    <div class="panel-content plans-panel-content">
+    <div class="panel-content plans-panel-content d-flex flex-column gap-1">
     @{
         var _visiblePlans = GameSessionService.Plans
             .Where(p => UserSessionService.IsAdmin || p.StartDate != -1)
@@ -24,27 +24,27 @@
     @foreach (PlanState state in (PlanState[])Enum.GetValues(typeof(PlanState)))
     {
         var _statePlans = _visiblePlans.GetValueOrDefault(state, []);
-        <details class="panel-collapsible-section plan-group" open>
+        <details class="panel-collapsible-section" open>
             <summary class="panel-collapsible-section-hdr plan-group-header">
                 @PlanStates.PlanStateLabel(state)
-                <span class="plan-group-count">@_statePlans.Count</span>
+                <span class="plan-group-count rounded-pill ms-auto">@_statePlans.Count</span>
             </summary>
             @if (_statePlans.Count == 0)
             {
-                <div class="plans-empty-state">No plans in this state</div>
+                <div class="plans-empty-state fst-italic">No plans in this state</div>
             }
             else
             {
                 @foreach (var plan in _statePlans)
                 {
                     var _planDotColour = GameSessionService.GetPlanCountryColor(plan.Country);
-                    <div class="plan-row @((GameUIStateService.SelectedPlanId == plan.PlanId) ? "plan-row--selected" : "")"
+                    <div class="plan-row d-flex align-items-center gap-2 py-1 ps-2 @((GameUIStateService.SelectedPlanId == plan.PlanId) ? "plan-row--selected" : "")"
                         @onclick="@(() => SelectPlanAsync(plan))">
                         @if (plan.LockedByUserId != 0)
                         {
                             @if (UserSessionService.IsAdmin)
                             {
-                                <button class="plan-lock-icon plan-lock-icon--admin" style="color:@_planDotColour;"
+                                <button class="plan-lock-icon d-flex align-items-center justify-content-center flex-shrink-0" type="button" style="color:@_planDotColour;"
                                         title="Force unlock this plan"
                                         @onclick:stopPropagation="true"
                                         @onclick="@(async () => await ForceUnlockPlanAsync(plan.PlanId))">
@@ -53,24 +53,24 @@
                             }
                             else
                             {
-                                <span class="plan-lock-icon" style="color:@_planDotColour;" title="Plan locked for editing">
+                                <span class="plan-lock-icon d-flex align-items-center justify-content-center flex-shrink-0" style="color:@_planDotColour;" title="Plan locked for editing">
                                     <LockIcon />
                                 </span>
                             }
                         }
                         else
                         {
-                            <span class="plan-row-indicator"><span class="user-dot" style="background:@_planDotColour;" title="@(_countryNames.GetValueOrDefault(plan.Country, $"Country {plan.Country}"))"></span></span>
+                            <span class="plan-row-indicator d-flex align-items-center justify-content-center flex-shrink-0"><span class="user-dot" style="background:@_planDotColour;" title="@(_countryNames.GetValueOrDefault(plan.Country, $"Country {plan.Country}"))"></span></span>
                         }
-                        <span class="plan-name">@plan.Name</span>
+                        <span class="plan-name flex-grow-1 text-truncate">@plan.Name</span>
                         @if (_planIssueSeverity.TryGetValue(plan.PlanId, out var _planBadgeSev))
                         {
-                            <span class="plan-issue-badge text-@SeverityBadgeVariant(_planBadgeSev)"
+                            <span class="plan-issue-badge d-inline-flex align-items-center justify-content-center flex-shrink-0 text-@SeverityBadgeVariant(_planBadgeSev)"
                                 title="Has @_planBadgeSev.ToLowerInvariant() issues">
                                 <WarningIcon />
                             </span>
                         }
-                        <span class="plan-date">@GameSessionService.MonthToDate(plan.StartDate)</span>
+                        <span class="plan-date flex-shrink-0 text-nowrap">@GameSessionService.MonthToDate(plan.StartDate)</span>
                     </div>
                 }
             }

@@ -1,4 +1,8 @@
-/* Plans panel â€" free-floating, centred by default, draggable via header */
+/* Plans panel — free-floating, centred by default, draggable via header.
+   Positioning/transform is kept bespoke (not Bootstrap's top-50/translate-middle
+   utilities): map.js cancels the centering by setting a plain inline
+   transform:none while dragging, which a Bootstrap !important utility would
+   override and break. */
 .plans-panel {
     position: fixed;
     top: 50%;
@@ -12,7 +16,7 @@
     max-height: 80vh;
     box-sizing: border-box;
     resize: both;
-    box-shadow: 0 4px 24px rgba(0,0,0,0.60);
+    box-shadow: var(--glass-shadow-lg);
 }
 
 /* Once the panel has been dragged, JS removes transform and sets explicit left/top */
@@ -22,7 +26,6 @@
 
 .plans-panel-drag-handle {
     cursor: grab;
-    user-select: none;
 }
 
 .plans-panel-drag-handle:active {
@@ -30,16 +33,12 @@
 }
 
 .plan-row {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    padding: 0.22rem 0;
     border-bottom: 1px solid rgba(255,255,255,0.05);
     cursor: pointer;
 }
 
 .plan-row:hover {
-    background: rgba(255,255,255,0.06);
+    background: var(--btn-ghost-hover-bg);
 }
 
 .plan-row--selected {
@@ -57,35 +56,21 @@
 /* Issue badge in plans-panel rows — Bootstrap's text-danger/warning/info
    utilities (via SeverityBadgeVariant) handle the color; only sizing is bespoke. */
 .plan-issue-badge {
-    flex-shrink: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
     width: 1.1rem;
     height: 1.1rem;
 }
 
 .plan-name {
-    flex: 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     color: var(--ui-text-secondary);
 }
 
 .plan-date {
-    flex-shrink: 0;
     color: var(--ui-text-muted);
-    white-space: nowrap;
 }
 
 .plans-status {
     color: var(--ui-text-muted);
     padding: 0.2rem 0;
-}
-
-.plan-group {
-    margin-top: 0.25rem;
 }
 
 /* Denser, untinted header than the default panel-collapsible-section-hdr,
@@ -97,31 +82,20 @@
 }
 
 .plan-group-count {
-    margin-left: auto;
     background: rgba(255,255,255,0.10);
     color: var(--ui-text-muted);
-    border-radius: 8px;
     padding: 0.05rem 0.35rem;
     font-weight: 400;
-}
-
-.plan-group > .plan-row {
-    padding-left: 0.6rem;
 }
 
 .plans-empty-state {
     padding: 0.15rem 0.6rem 0.25rem;
     color: var(--ui-text-muted);
-    font-style: italic;
 }
 
 .plan-lock-icon,
 .plan-row-indicator {
-    flex-shrink: 0;
     width: 18px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
 }
 
 .plan-lock-icon svg {

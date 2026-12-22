@@ -158,6 +158,24 @@ small, .small {
     --bs-btn-disabled-opacity:      0.4;
 }
 
+/* Bootstrap .btn-primary default adapted to dark-glass tokens (tokens.css) —
+   used for the primary "Accept/Save" action (PlanDetails, PlanCreation, PlanPanelState) */
+.btn-primary {
+    --bs-btn-color:                 var(--btn-primary-color);
+    --bs-btn-bg:                    var(--btn-primary-bg);
+    --bs-btn-border-color:          var(--btn-primary-bg);
+    --bs-btn-hover-color:           var(--btn-primary-hover-color);
+    --bs-btn-hover-bg:              var(--btn-primary-hover-bg);
+    --bs-btn-hover-border-color:    var(--btn-primary-hover-bg);
+    --bs-btn-active-color:          var(--btn-primary-hover-color);
+    --bs-btn-active-bg:             var(--btn-primary-hover-bg);
+    --bs-btn-active-border-color:   var(--btn-primary-hover-bg);
+    --bs-btn-disabled-color:        var(--btn-primary-color);
+    --bs-btn-disabled-bg:           var(--btn-primary-bg);
+    --bs-btn-disabled-border-color: var(--btn-primary-bg);
+    --bs-btn-disabled-opacity:      0.4;
+}
+
 /* Bootstrap .table defaults inside dark-glass .panel (colours from tokens.css) */
 .panel .table {
     --bs-table-bg:           transparent;
@@ -171,6 +189,15 @@ small, .small {
 
 .panel .table > tbody > tr:last-child > td {
     border-bottom-width: 0;
+}
+
+/* Bootstrap .progress defaults adapted to dark-glass tokens (tokens.css) */
+.progress {
+    --bs-progress-bg:             rgba(0, 0, 0, 0.3);
+    --bs-progress-border-radius:  6px;
+    --bs-progress-bar-bg:         var(--accent-info-blue);
+    --bs-progress-bar-transition: width 0.3s ease;
+    border: var(--glass-sep);
 }
 
 .toast-container {
@@ -248,12 +275,12 @@ small, .small {
     height: 8px;
     border-radius: 50%;
     flex-shrink: 0;
-    border: 1px solid rgba(255,255,255,0.2);
+    border: var(--glass-swatch-border);
 }
 
 /* ── Wiki info link — used in layer panel rows and legend rows/headers ── */
 .info-icon-link {
-    color: #74c0fc;
+    color: var(--accent-info-blue);
     text-decoration: none;
     padding: 3px 4px;
     margin: -3px -4px;
@@ -263,7 +290,7 @@ small, .small {
     color: #a5d8ff;
 }
 
-/* ── Cancel / Accept footer (shared by PlanDetails, PlanCreation, PlanPanelState) ── */
+/* ── Cancel / Accept footer container (shared by PlanDetails, PlanCreation, PlanPanelState) ── */
 .plan-edit-footer {
     display: flex;
     gap: 0.5rem;
@@ -271,51 +298,7 @@ small, .small {
     flex-shrink: 0;
 }
 
-.plan-edit-footer-btn {
-    flex: 1;
-    padding: 0.4rem 0;
-    border-radius: 0.35rem;
-    font-family: inherit;
-    font-weight: 500;
-    cursor: pointer;
-    transition: background 0.12s, border-color 0.12s;
-}
-
-.plan-edit-footer-btn:disabled {
-    opacity: 0.4;
-    cursor: default;
-}
-
-.plan-edit-footer-btn--cancel {
-    background: rgba(255,255,255,0.07);
-    border: 1px solid rgba(255,255,255,0.18);
-    color: #dee2e6;
-}
-
-.plan-edit-footer-btn--cancel:hover:not(:disabled) {
-    background: rgba(255,255,255,0.13);
-    border-color: rgba(255,255,255,0.28);
-    color: #f8f9fa;
-}
-
-.plan-edit-footer-btn--accept {
-    background: rgba(40,167,69,0.2);
-    border: 1px solid rgba(40,167,69,0.35);
-    color: #69db7c;
-}
-
-.plan-edit-footer-btn--accept:hover:not(:disabled) {
-    background: rgba(40,167,69,0.35);
-    border-color: rgba(40,167,69,0.5);
-}
-
 /* ── Bootstrap & Blazor Framework Defaults ── */
-.btn-primary {
-    color: #fff;
-    background-color: #1b6ec2;
-    border-color: #1861ac;
-}
-
 .btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-check-input:focus {
   box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
 }

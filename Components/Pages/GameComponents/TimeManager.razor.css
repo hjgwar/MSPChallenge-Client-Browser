@@ -1,88 +1,39 @@
 /* — Time Manager — */
-.time-manager-content {
-    padding: 1.2rem 1rem;
-    display: flex;
-    flex-direction: column;
-    gap: 1.2rem;
-}
-
-.time-manager-section {
-    display: flex;
-    flex-direction: column;
-    gap: 0.6rem;
-}
-
 .time-manager-section-title {
     color: var(--ui-text-muted);
-    font-weight: 500;
 }
 
-.time-manager-time-display {
-    display: flex;
-    gap: 0.6rem;
-}
-
+/* Dense "digital clock" card — no Bootstrap component matches this look. */
 .time-manager-time-block {
-    flex: 1;
     padding: 0.6rem;
     background: rgba(0, 0, 0, 0.25);
     border: 1px solid rgba(255, 255, 255, 0.1);
     border-radius: 4px;
-    text-align: center;
-    font-weight: 600;
-    color: var(--ui-text);
     font-family: 'Courier New', monospace;
 }
 
 .time-manager-time-editable {
     cursor: pointer;
-    display: block;
-    width: 100%;
 }
 
 .time-manager-time-editable:hover {
-    background: rgba(255, 255, 255, 0.05);
+    background: var(--btn-ghost-hover-bg);
     border-radius: 2px;
 }
 
-.time-manager-timeline {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-}
-
 .time-manager-timeline-years {
-    display: flex;
-    justify-content: space-between;
     color: var(--ui-text-muted);
-    padding: 0 0.2rem;
 }
 
+/* Bootstrap's .progress/.progress-bar (tweaked in app.css) handle the track
+   and fill; only this fixed height differs from Bootstrap's default. */
 .time-manager-timeline-track {
     height: 12px;
-    background: rgba(0, 0, 0, 0.3);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 6px;
-    position: relative;
-    overflow: hidden;
-}
-
-.time-manager-timeline-fill {
-    position: absolute;
-    left: 0;
-    top: 0;
-    height: 100%;
-    background: linear-gradient(90deg, #5bc0de 0%, #46b8da 100%);
-    transition: width 0.3s ease;
 }
 
 .time-manager-controls {
-    display: flex;
-    justify-content: center;
-    gap: 0.8rem;
-    padding: 1rem;
     background: rgba(0, 0, 0, 0.15);
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    border-top: var(--glass-border);
 }
 
 /* Bootstrap's .btn-outline-secondary (tokenized in app.css) handles colors,
