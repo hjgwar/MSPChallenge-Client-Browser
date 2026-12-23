@@ -12,15 +12,20 @@ public partial class PlanPolicies : GameComponentBase
     [Parameter] public EventCallback OnSubPanelOpening { get; set; }
 
     private Plan _detailPlan => Plan ?? new Plan();
-    
-    private bool _editMode => GameUIStateService.EditMode;
+
     private HashSet<string> _editPolicyTypes => EditPolicyTypes;
     private bool _policyPickerOpen = false;
+
+    /// <summary>Currently active policy's type, if its (not yet implemented) tool panel is open.
+    /// Mirrors PlanLayers' _geometryToolLayerId so a future PlanPanelPolicyTool component can
+    /// slot in using the same state/open/close pattern as the geometry tool.</summary>
+    private string? _policyToolPolicyType;
 
     /// <summary>Closes this sub-panel. Called by PlanDetails when another panel is opened.</summary>
     public void CloseSubPanel()
     {
         _policyPickerOpen = false;
+        _policyToolPolicyType = null;
         StateHasChanged();
     }
 
@@ -29,6 +34,24 @@ public partial class PlanPolicies : GameComponentBase
         if (!_policyPickerOpen)
             await OnSubPanelOpening.InvokeAsync();
         _policyPickerOpen = !_policyPickerOpen;
+        if (_policyPickerOpen)
+            _policyToolPolicyType = null;
+        StateHasChanged();
+    }
+
+    /// <summary>Opens the (not yet implemented) policy tool panel for the given policy type.</summary>
+    private async Task OpenPolicyToolAsync(string policyType)
+    {
+        if (_policyToolPolicyType == policyType)
+        {
+            _policyToolPolicyType = null;
+            StateHasChanged();
+            return;
+        }
+        // Opening the policy tool: close all other sub-panels in PlanDetails first.
+        await OnSubPanelOpening.InvokeAsync();
+        _policyPickerOpen = false;
+        _policyToolPolicyType = policyType;
         StateHasChanged();
     }
 

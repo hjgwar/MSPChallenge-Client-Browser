@@ -3,6 +3,7 @@
 @inject NavigationManager NavigationManager
 @inject IJSRuntime JS
 @inject GameSessionService GameState
+@using MSPChallenge_Client_Browser.Components.Icons
 
 <PageTitle>MSP Challenge – Dependencies</PageTitle>
 
@@ -11,11 +12,14 @@
     <div class="dep-no-data">
         <p>No dependency data available.</p>
         <p>Please visit the game first so the data can be loaded.</p>
-        <button class="dep-back-btn" @onclick="@(() => NavigationManager.NavigateTo("/game"))">← Back to Game</button>
+        <button class="btn btn-primary dep-back-btn position-fixed top-0 start-0 m-1" @onclick="@(() => NavigationManager.NavigateTo("/game"))">
+            <LeftArrowIcon Width="20" Height="20" /> Back to the Map</button>
     </div>
 }
 else
 {
-    <div id="dep-graph" class="dep-graph"></div>
-    <button class="dep-back-btn" @onclick="@(() => NavigationManager.NavigateTo("/game"))">← Game</button>
+    <div id="dep-graph" class="dep-graph splash-bg-image position-fixed overflow-visible"></div>
+    <button class="btn btn-primary dep-back-btn position-fixed top-0 start-0 m-1" @onclick="@(() => NavigationManager.NavigateTo("/game"))">
+        <LeftArrowIcon Width="20" Height="20" /> Back to the Map
+    </button>
 }

@@ -1,11 +1,11 @@
 @namespace MSPChallenge_Client_Browser.Components.Pages.GameComponents
 
-<div class="@("splash-overlay" + (IsFading ? " splash-overlay--out" : ""))">
-    <div class="splash-vignette"></div>
-    <div class="splash-content">
+<div class="@("splash-overlay position-fixed d-flex align-items-end justify-content-center" + (IsFading ? " splash-overlay--out" : ""))">
+    <div class="splash-vignette position-absolute"></div>
+    <div class="splash-content position-relative d-flex flex-column align-items-center text-center">
         <div class="splash-logo"><em>MSP</em> Challenge</div>
         <div class="splash-tagline">Marine Spatial Planning</div>
-        <div class="splash-bar-wrap"><div class="splash-bar"></div></div>
+        <div class="splash-bar-wrap overflow-hidden"><div class="splash-bar"></div></div>
         <div class="splash-status">@LoadingStatus</div>
     </div>
 </div>

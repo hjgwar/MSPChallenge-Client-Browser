@@ -2,6 +2,7 @@
 @rendermode @(new InteractiveServerRenderMode(prerender: false))
 @using MSPChallenge_Client_Browser.Components.Pages.KpiDashboardComponents
 @using MSPChallenge_Client_Browser.Models
+@using MSPChallenge_Client_Browser.Components.Icons
 @inject NavigationManager NavigationManager
 @inject GameSessionService GameState
 @inject GameUIStateService UiState
@@ -14,49 +15,49 @@
     <div class="dep-no-data">
         <p>No KPI data available.</p>
         <p>Please visit the game first so the data can be loaded.</p>
-        <button class="dep-back-btn" @onclick="@(() => NavigationManager.NavigateTo("/game"))">← Back to Game</button>
+        <button class="btn btn-primary kpi-back-btn position-fixed top-0 start-0 m-1" @onclick="@(() => NavigationManager.NavigateTo("/game"))">
+            <LeftArrowIcon Width="20" Height="20" /> Back to the Map</button>
     </div>
 }
 else
 {
-    <div class="kpi-dashboard-bg">
-        <div class="kpi-dashboard">
-            <div class="kpi-dashboard-tabs">
-                <button class="kpi-back-btn" @onclick="@(() => NavigationManager.NavigateTo("/game"))">← Game</button>
-                <button class="kpi-tab @(_activeTab == KpiTab.Favourites ? "kpi-tab--active" : "")" @onclick="@(() => SetTab(KpiTab.Favourites))">Favourites</button>
-                <button class="kpi-tab @(_activeTab == KpiTab.Ecology ? "kpi-tab--active" : "")" @onclick="@(() => SetTab(KpiTab.Ecology))">Ecology</button>
-                <button class="kpi-tab @(_activeTab == KpiTab.Shipping ? "kpi-tab--active" : "")" @onclick="@(() => SetTab(KpiTab.Shipping))">Shipping</button>
-                <button class="kpi-tab @(_activeTab == KpiTab.Energy ? "kpi-tab--active" : "")" @onclick="@(() => SetTab(KpiTab.Energy))">Energy</button>
-                <button class="kpi-tab @(_activeTab == KpiTab.Other ? "kpi-tab--active" : "")" @onclick="@(() => SetTab(KpiTab.Other))">Other</button>
+    <div class="kpi-dashboard-bg splash-bg-image position-fixed overflow-auto">
+        <div class="kpi-dashboard position-relative">
+            <div class="kpi-dashboard-tabs d-flex align-items-center gap-2">
+                <button class="btn btn-primary kpi-back-btn" @onclick="@(() => NavigationManager.NavigateTo("/game"))">
+                    <LeftArrowIcon Width="20" Height="20" /> Back to the Map
+                </button>
+                <button class="btn btn-glass kpi-tab @(_activeTab == KpiTab.Favourites ? "active" : "")" @onclick="@(() => SetTab(KpiTab.Favourites))">Favourites</button>
+                <button class="btn btn-glass kpi-tab @(_activeTab == KpiTab.Ecology ? "active" : "")" @onclick="@(() => SetTab(KpiTab.Ecology))">Ecology</button>
+                <button class="btn btn-glass kpi-tab @(_activeTab == KpiTab.Shipping ? "active" : "")" @onclick="@(() => SetTab(KpiTab.Shipping))">Shipping</button>
+                <button class="btn btn-glass kpi-tab @(_activeTab == KpiTab.Energy ? "active" : "")" @onclick="@(() => SetTab(KpiTab.Energy))">Energy</button>
+                <button class="btn btn-glass kpi-tab @(_activeTab == KpiTab.Other ? "active" : "")" @onclick="@(() => SetTab(KpiTab.Other))">Other</button>
             </div>
 
             @if (HasCountrySelector)
             {
-                <div class="kpi-country-selector">
+                <div class="kpi-country-selector d-flex align-items-baseline gap-2">
                     <label for="kpi-country-select">Country:</label>
-                    <span class="kpi-country-select-wrap">
-                        <select id="kpi-country-select" class="kpi-country-select" value="@SelectedCountryIdString" @onchange="OnCountryChanged">
-                            <option value="own">@OwnCountryName (you)</option>
-                            <option value="all">All countries</option>
-                            @foreach (var country in GameState.Countries.Where(c => c.Id != OwnCountryId))
-                            {
-                                <option value="@country.Id">@country.Name</option>
-                            }
-                        </select>
-                        <span class="kpi-country-select-chevron"></span>
-                    </span>
+                    <select id="kpi-country-select" class="form-select form-select-sm w-25" value="@SelectedCountryIdString" @onchange="OnCountryChanged">
+                        <option value="own">@OwnCountryName (you)</option>
+                        <option value="all">All countries</option>
+                        @foreach (var country in GameState.Countries.Where(c => c.Id != OwnCountryId))
+                        {
+                            <option value="@country.Id">@country.Name</option>
+                        }
+                    </select>
                 </div>
             }
 
             @if (_activeTab != KpiTab.Favourites)
             {
-                <button class="kpi-add-widgets-btn" type="button" @onclick="ToggleAddWidgetsPopup">+ Add widgets</button>
+                <button class="btn btn-glass kpi-add-widgets-btn" type="button" @onclick="ToggleAddWidgetsPopup">+ Add widgets</button>
                 @if (_addWidgetsOpen)
                 {
-                    <div class="kpi-add-widgets-popup">
+                    <div class="kpi-add-widgets-popup d-flex flex-wrap gap-2">
                         @foreach (var category in AvailableToAdd())
                         {
-                            <button class="kpi-add-widgets-item" type="button" @onclick="@(() => AddWidget(category))">
+                            <button class="btn btn-glass kpi-add-widgets-item" type="button" @onclick="@(() => AddWidget(category))">
                                 @(category.Definition.CategoryDisplayName ?? category.Definition.CategoryName)
                             </button>
                         }

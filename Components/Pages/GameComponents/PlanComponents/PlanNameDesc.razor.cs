@@ -12,7 +12,6 @@ public partial class PlanNameDesc : GameComponentBase
 
     private string? _editName;
     private string? _editDescription;
-    private bool _detailDescExpanded = false;
     private int? _lastInitialisedPlanId;
 
     protected override void OnParametersSet()

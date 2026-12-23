@@ -1,10 +1,14 @@
 @inherits GameComponentBase
-<div class="panel users-panel">
-    <div class="panel-title users-panel-header">
-        Online Users <button class="panel-close-btn" title="Close" @onclick="OnCloseThisPanel">&#10005;</button>
+@using MSPChallenge_Client_Browser.Components.Icons
+<div class="panel users-panel panel-stack-item">
+    <div class="panel-title">
+        Online Users 
+        <button class="panel-close-btn" title="Close" @onclick="OnCloseThisPanel">
+            <CancelIcon Width="18" Height="18"/>
+        </button>
     </div>
-    <div class="panel-content users-panel-content">
-        <div class="users-my-country">
+    <div class="panel-content">
+        <div class="users-my-country d-flex align-items-center gap-2">
             <span class="user-dot" style="background:@UserSessionService.User.Country.Color;"></span>
             <span>Your country: <strong>@UserSessionService.User.Country.Name</strong></span>
         </div>
@@ -24,9 +28,9 @@
     {
         @foreach (User u in _users)
         {
-            <div class="user-row">
+            <div class="user-row d-flex align-items-center gap-2">
                 <span class="user-dot" style="background:@u.Country.Color;"></span>
-                <span class="user-name">@u.Name</span>
+                <span class="user-name text-truncate">@u.Name</span>
             </div>
         }
     }

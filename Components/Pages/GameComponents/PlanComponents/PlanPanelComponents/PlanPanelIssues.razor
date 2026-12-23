@@ -1,30 +1,32 @@
 @inherits GameComponentBase
-<div class="panel plan-message-panel plan-issues-panel">
-    <div class="panel-title plan-message-panel-header">
-        Issues <button class="panel-close-btn" type="button" title="Close" @onclick="OnClose">&#10005;</button>
+@using MSPChallenge_Client_Browser.Components.Icons
+<div class="panel panel-side">
+    <div class="panel-title panel-side-header">
+        Issues 
+        <button class="panel-close-btn" type="button" title="Close" @onclick="OnClose">
+            <CancelIcon Width="18" Height="18"/>
+        </button>
     </div>
-    <div class="panel-content plan-message-panel-body">
+    <div class="panel-content panel-side-body">
         @if (SelectedPlanIssues.Count == 0)
         {
-            <div class="plan-message-empty">No issues found for this plan geometry.</div>
+            <div class="panel-side-empty">No issues found for this plan geometry.</div>
         }
         else
         {
             @foreach (PlanRestrictionIssue issue in SelectedPlanIssues)
             {
-                <div class="plan-message-row plan-message-row--other">
-                    <button class="plan-message-bubble plan-issue-bubble plan-issue-entry"
-                            type="button"
-                            title="Focus issue on map"
-                            @onclick="@(async () => await FocusPlanIssueAsync(issue))">
-                        <div class="plan-message-meta">
-                            <span class="plan-issue-severity plan-issue-severity--@issue.Severity.ToLowerInvariant()">@issue.Severity</span>
-                            <span class="plan-message-time">@issue.ChangeKind</span>
-                        </div>
-                        <div class="plan-message-text">@issue.Message</div>
-                        <div class="plan-issue-layers">@issue.SourceLayer &lt;-&gt; @issue.TargetLayer</div>
-                    </button>
-                </div>
+                <button class="btn btn-outline-light d-flex flex-column align-items-start gap-1 w-100 text-start py-2 px-2 lh-sm"
+                        type="button"
+                        title="Focus issue on map"
+                        @onclick="@(async () => await FocusPlanIssueAsync(issue))">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge rounded-pill text-bg-@SeverityBadgeVariant(issue.Severity)">@issue.Severity</span>
+                        <span class="small text-white-50">@issue.ChangeKind</span>
+                    </div>
+                    <div>@issue.Message</div>
+                    <div class="small text-white-50">@issue.SourceLayer &lt;-&gt; @issue.TargetLayer</div>
+                </button>
             }
         }
     </div>

@@ -1,77 +1,115 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    Design tokens
-   Single source of truth for colours, glass surfaces and font sizes. Loaded BEFORE
-   every other stylesheet of the app (see App.razor), so these custom properties are
-   available throughout the cascade. Add new shared values here, not in components.
+   Single source of truth for colours, glass surfaces and font sizes. Loaded AFTER
+   bootstrap.min.css and BEFORE every other stylesheet (see App.razor), so these
+   custom properties override Bootstrap defaults and flow throughout the cascade.
+   Add new shared values here, not in components.
    ═══════════════════════════════════════════════════════════════════════════ */
 :root {
 
-   /* Primary */
-   --bs-primary: #037c7c;
-   --bs-primary-rgb: 3, 124, 124;
+   /* ── 1. Core Palette ───────────────────────────────────────────────────────
+      Single definition of primary, secondary, surface and accent colours.
+      Each RGB triplet is written once; --bs-* colours and element tokens
+      reference these values rather than duplicating colour literals. */
 
-   /* Secondary */
-   --bs-secondary: #6c757d;
-   --bs-secondary-rgb: 108, 117, 125;
+   /* Primary & secondary neutrals (normal text, input text & backgrounds) */
+   --bs-light-rgb:         248, 249, 250;
+   --bs-light:             rgb(var(--bs-light-rgb));
+   --bs-secondary-rgb:     108, 117, 125;
+   --bs-secondary:         rgb(var(--bs-secondary-rgb));
+   --bs-dark-rgb:          33, 37, 41;
+   --bs-dark:              rgb(var(--bs-dark-rgb));
 
-   /* Success, Warning, Danger, Info */
-   --bs-success: #198754;
-   --bs-success-rgb: 25, 135, 84;
-   --bs-warning: #ffc107;
-   --bs-warning-rgb: 255, 193, 7;
-   --bs-danger: #dc3545;
-   --bs-danger-rgb: 220, 53, 69;
-   --bs-info: #0dcaf0;
-   --bs-info-rgb: 13, 202, 240;
+   --ui-text:              var(--bs-light);            /* primary text on dark surfaces */
+   --ui-text-secondary:    rgb(222, 226, 230);         /* secondary text on dark surfaces */
+   --ui-text-muted:        rgb(173, 181, 189);         /* muted labels/icons on dark surfaces */
 
-   /* Light / Dark Grays */
-   --bs-light: #f8f9fa;
-   --bs-light-rgb: 248, 249, 250;
-   --bs-dark: #212529;
-   --bs-dark-rgb: 33, 37, 41;
+   /* Glass surfaces */
+   --glass-bg:             rgba(17, 53, 45, 0.65);     /* dark panel & sidebar background */
+   --glass-bg-dark:        var(--glass-bg);            /* alias kept for sidebar component */
+   --glass-bg-title:       rgba(245, 245, 245, 0.85);  /* light panel title & input background */
+   --glass-bg-subtle:      rgba(255, 255, 255, 0.02);  /* faint lift for a strip within a glass panel */
+   --glass-blur:           blur(6px);
+   --glass-shadow:         0 2px 10px rgba(0, 0, 0, 0.45);
+   --glass-shadow-lg:      0 4px 24px rgba(0, 0, 0, 0.60);
+   --glass-radius:         1rem;
+   --glass-radius-title:   var(--glass-radius) var(--glass-radius) 0 0;  /* top corners only */
+   --glass-border-color:   rgba(255, 255, 255, 0.08);
+   --glass-border:         1px solid var(--glass-border-color);
+   --glass-swatch-border:  1px solid rgba(255, 255, 255, 0.2);  /* small colour dot/swatch outline (user-dot, legend-swatch) */
+   --glass-sep:            1px solid rgba(255, 255, 255, 0.12);
 
-   /* Glass surface */
-   --glass-bg:           rgba(33, 37, 41, 0.65);
-   --glass-bg-dark:      rgba(22, 27, 34, 0.65);   /* sidebar variant */
-   --glass-bg-title:     rgba(245, 245, 245, 0.85);   /* panel title bar */
-   --glass-blur:         blur(6px);
-   --glass-shadow:       0 2px 10px rgba(0, 0, 0, 0.45);
-   --glass-shadow-lg:    0 4px 24px rgba(0, 0, 0, 0.60);
-   --glass-radius:       0.5rem;
-   --glass-radius-title: 0.5rem 0.5rem 0 0;  /* top corners only */
-   --glass-border:       1px solid rgba(255, 255, 255, 0.08);
-   --glass-sep:          1px solid rgba(255, 255, 255, 0.12);
-   --glass-sep-faint:    1px solid rgba(255, 255, 255, 0.07);
+   /* Accent colours (buttons, headers, active borders, KPI range slider, highlights) */
+   --bs-primary-rgb:       3, 124, 124;
+   --bs-primary:           rgb(var(--bs-primary-rgb));
+   --accent-primary-light: rgb(77, 199, 194);          /* slider fill & handle hover */
+   --accent-gold-rgb:      255, 215, 0;
+   --accent-gold:          rgb(var(--accent-gold-rgb));  /* KPI value / timeline highlight */
+   --accent-info-blue-rgb: 116, 192, 252;
+   --accent-info-blue:     rgb(var(--accent-info-blue-rgb)); /* recurring accent blue: timeline needles, dev-console highlights */
 
-   /* Connector arrow used by absolutely-positioned side-panels */
-   --panel-arrow-bg:     rgba(33, 37, 41, 0.65);
-   --panel-arrow-border: rgba(255, 255, 255, 0.08);
+   /* Semantic status accents (Bootstrap alerts, buttons & badges) */
+   --bs-success-rgb:       25, 135, 84;
+   --bs-success:           rgb(var(--bs-success-rgb));
+   --bs-warning-rgb:       255, 193, 7;
+   --bs-warning:           rgb(var(--bs-warning-rgb));
+   --bs-danger-rgb:        255, 128, 128;              /* lightened from Bootstrap's default for legibility on dark glass panels */
+   --bs-danger:            rgb(var(--bs-danger-rgb));
+   --bs-info-rgb:          13, 202, 240;
+   --bs-info:              rgb(var(--bs-info-rgb));
 
-   /* Typography */
-   --ui-text:            #f8f9fa;
-   --ui-text-secondary:  #dee2e6;
-   --ui-text-muted:      #adb5bd;
-   --ui-text-dim:        var(--bs-secondary);
-   --ui-text-title:      var(--bs-primary); 
+   /* ── 2. Font Scale ─────────────────────────────────────────────────────────
+      The only sizes normal (non-header) text may use. Headings keep Bootstrap's
+      heading sizes. Components must not set their own font-size; use one of these. */
+   --font-size:            15px;
+   --font-size-base:       1rem;
+   --font-size-small:      0.85rem;
+   --font-size-large:      1.3rem;
 
-   /* Font sizes: the only sizes normal (non-header) text may use. Headings keep Bootstrap's
-      heading sizes. Components must not set their own font-size; use one of these instead. */
-   --font-size:          15px;
-   --font-size-base:     1rem;
-   --font-size-small:    0.85rem;
-   --font-size-large:    1.3rem;
+   /* ── 3. UI Element Mappings ──────────────────────────────────────────────── */
+
+   /* Panel headers */
+   --ui-text-title:        var(--bs-primary);
+
+   /* Text inputs */
+   --input-bg:                   var(--glass-bg-title);
+   --input-text:                 var(--bs-dark);
+   --input-placeholder:          var(--bs-secondary);
+   --input-border:               var(--glass-bg);
+   --input-focus-border:         var(--bs-primary);
+
+   /* Glass action & selectable row buttons (.btn-outline-secondary / .btn-outline-light) */
+   --btn-secondary-bg:           rgba(var(--bs-light-rgb), 0.05);
+   --btn-secondary-border:       rgba(var(--bs-light-rgb), 0.15);
+   --btn-secondary-color:        var(--ui-text-secondary);
+   --btn-secondary-hover-bg:     rgba(var(--bs-light-rgb), 0.10);
+   --btn-secondary-hover-border: rgba(var(--bs-light-rgb), 0.25);
+   --btn-secondary-hover-color:  var(--ui-text);
+
+   /* Primary action button (Accept/Save) — solid light fill, dark text */
+   --btn-primary-bg:             rgb(245, 245, 245);
+   --btn-primary-color:          var(--bs-dark);
+   --btn-primary-hover-bg:       rgb(225, 225, 225);
+   --btn-primary-hover-color:    var(--bs-dark);
+
+   --btn-ghost-color:            var(--ui-text-secondary);
+   --btn-ghost-hover-bg:         rgba(var(--bs-light-rgb), 0.06);
+   --btn-ghost-hover-border:     rgba(var(--bs-light-rgb), 0.10);
+   --btn-ghost-hover-color:      var(--ui-text);
+   --btn-ghost-active-bg:        rgba(var(--bs-warning-rgb), 0.15);
+   --btn-ghost-active-border:    rgba(var(--bs-warning-rgb), 0.45);
+   --btn-ghost-active-color:     var(--ui-text);
+
+   /* Danger-hover ghost icon buttons (close/hide/remove affordances). Uses
+      Bootstrap's original, more saturated danger hue for the translucent
+      hover wash — unlike --bs-danger-rgb (lightened for on-dark text), a
+      background wash reads fine at the deeper hue. */
+   --btn-ghost-danger-color:     rgb(255, 107, 107);
+   --btn-ghost-danger-hover-bg:  rgba(220, 53, 69, 0.25);
 
    /* KPI range slider */
-   --slider-track:       rgba(255, 255, 255, 0.18);
-   --slider-selection:   #4dc7c2;
-   --slider-handle:      var(--ui-text-title);
-   --slider-handle-edge: var(--ui-text);
-
-   /* Accent colours */
-   --accent-blue:        #74c0fc;
-   --accent-gold:        #FFD700;
-   --accent-green:       #69db7c;
-   --accent-red:         #ff8080;
-
-   
+   --slider-track:         rgba(255, 255, 255, 0.18);
+   --slider-selection:     var(--accent-primary-light);
+   --slider-handle:        var(--bs-primary);
+   --slider-handle-edge:   var(--ui-text);
 }

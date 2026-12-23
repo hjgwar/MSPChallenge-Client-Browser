@@ -1,7 +1,7 @@
-<div class="ws-console">
-    <div class="ws-console-header">
+<div class="ws-console position-fixed bottom-0 start-0 end-0 d-flex flex-column">
+    <div class="ws-console-header d-flex align-items-center flex-shrink-0">
         <span class="ws-console-title">WebSocket Log</span>
-        <span class="ws-console-count">@LogEntries.Count msg@(LogEntries.Count == 1 ? "" : "s")</span>
+        <span class="ws-console-count flex-grow-1">@LogEntries.Count msg@(LogEntries.Count == 1 ? "" : "s")</span>
         <button class="ws-console-clear" @onclick="ClearAsync">Clear</button>
         @if (_wsCopied)
         {
@@ -9,15 +9,15 @@
         }
         <button class="ws-console-clear" @onclick="CloseAsync" title="Hide">&#10005;</button>
     </div>
-    <div class="ws-console-body">
+    <div class="ws-console-body flex-grow-1 overflow-y-auto">
         @foreach (var entry in LogEntries)
         {
-            <div class="ws-log-row"
+            <div class="ws-log-row d-flex align-items-baseline gap-2"
                     title="Click to copy full message"
                     @onclick="@(async () => await CopyWsMessageAsync(entry.Raw))">
-                <span class="ws-log-time">@entry.ReceivedAt.ToString("HH:mm:ss.fff")</span>
-                <span class="ws-log-header">@entry.HeaderName</span>
-                <span class="ws-log-raw">@entry.Raw</span>
+                <span class="ws-log-time flex-shrink-0 text-nowrap">@entry.ReceivedAt.ToString("HH:mm:ss.fff")</span>
+                <span class="ws-log-header flex-shrink-0 text-nowrap">@entry.HeaderName</span>
+                <span class="ws-log-raw text-truncate">@entry.Raw</span>
             </div>
         }
     </div>

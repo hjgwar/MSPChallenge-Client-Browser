@@ -2,12 +2,12 @@
    navigating straight away when a marker covers more than one plan implemented the same month. *@
 @if (IsOpen)
 {
-    <div class="kpi-plan-marker-backdrop" @onclick="OnClose"></div>
-    <div class="kpi-plan-marker-popup" style="@Style">
+    <div class="kpi-plan-marker-backdrop position-fixed" @onclick="OnClose"></div>
+    <div class="kpi-plan-marker-popup position-fixed" style="@Style">
         <div class="kpi-plan-marker-popup-hdr">Plans implemented this month</div>
         @foreach (var (planId, name, color) in Plans)
         {
-            <button type="button" class="kpi-plan-marker-item" @onclick="@(() => OnSelect.InvokeAsync(planId))">
+            <button type="button" class="kpi-plan-marker-item d-flex align-items-center gap-2 w-100 text-start" @onclick="@(() => OnSelect.InvokeAsync(planId))">
                 <span class="user-dot" style="background:@color"></span>
                 <span>@name</span>
             </button>

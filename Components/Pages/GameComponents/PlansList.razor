@@ -1,12 +1,15 @@
 ﻿@using MSPChallenge_Client_Browser.Utils.PlanCalculations
+@using MSPChallenge_Client_Browser.Components.Icons
 @inherits GameComponentBase
 <ConfirmDialog @ref="forceUnlockDialog" />
-<div class="panel plans-panel" id="plans-panel-float">
-    <div class="panel-title plans-panel-header plans-panel-drag-handle">
+<div class="panel plans-panel position-fixed" id="plans-panel-float">
+    <div class="panel-title plans-panel-header plans-panel-drag-handle user-select-none">
         Plans
-        <button class="panel-close-btn" title="Close" @onclick="@(() => SetPlansPanelOpen(false))">&#10005;</button>
+        <button class="panel-close-btn" title="Close" @onclick="@(() => SetPlansPanelOpen(false))">
+            <CancelIcon Width="18" Height="18"/>
+        </button>
     </div>
-    <div class="panel-content plans-panel-content">
+    <div class="panel-content plans-panel-content d-flex flex-column gap-1">
     @{
         var _visiblePlans = GameSessionService.Plans
             .Where(p => UserSessionService.IsAdmin || p.StartDate != -1)
@@ -21,59 +24,53 @@
     @foreach (PlanState state in (PlanState[])Enum.GetValues(typeof(PlanState)))
     {
         var _statePlans = _visiblePlans.GetValueOrDefault(state, []);
-        <details class="plan-group" open>
-            <summary class="plan-group-header">
+        <details class="panel-collapsible-section" open>
+            <summary class="panel-collapsible-section-hdr plan-group-header">
                 @PlanStates.PlanStateLabel(state)
-                <span class="plan-group-count">@_statePlans.Count</span>
+                <span class="plan-group-count rounded-pill ms-auto">@_statePlans.Count</span>
             </summary>
             @if (_statePlans.Count == 0)
             {
-                <div class="plans-empty-state">No plans in this state</div>
+                <div class="plans-empty-state fst-italic">No plans in this state</div>
             }
             else
             {
                 @foreach (var plan in _statePlans)
                 {
                     var _planDotColour = GameSessionService.GetPlanCountryColor(plan.Country);
-                    <div class="plan-row @((GameUIStateService.SelectedPlanId == plan.PlanId) ? "plan-row--selected" : "")"
+                    <div class="plan-row d-flex align-items-center gap-2 py-1 ps-2 @((GameUIStateService.SelectedPlanId == plan.PlanId) ? "plan-row--selected" : "")"
                         @onclick="@(() => SelectPlanAsync(plan))">
                         @if (plan.LockedByUserId != 0)
                         {
                             @if (UserSessionService.IsAdmin)
                             {
-                                <button class="plan-lock-icon plan-lock-icon--admin" style="color:@_planDotColour;"
+                                <button class="plan-lock-icon d-flex align-items-center justify-content-center flex-shrink-0" type="button" style="color:@_planDotColour;"
                                         title="Force unlock this plan"
                                         @onclick:stopPropagation="true"
                                         @onclick="@(async () => await ForceUnlockPlanAsync(plan.PlanId))">
-                                    <svg viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-                                        <path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/>
-                                    </svg>
+                                    <LockIcon />
                                 </button>
                             }
                             else
                             {
-                                <span class="plan-lock-icon" style="color:@_planDotColour;" title="Plan locked for editing">
-                                    <svg viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-                                        <path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/>
-                                    </svg>
+                                <span class="plan-lock-icon d-flex align-items-center justify-content-center flex-shrink-0" style="color:@_planDotColour;" title="Plan locked for editing">
+                                    <LockIcon />
                                 </span>
                             }
                         }
                         else
                         {
-                            <span class="plan-row-indicator"><span class="user-dot" style="background:@_planDotColour;" title="@(_countryNames.GetValueOrDefault(plan.Country, $"Country {plan.Country}"))"></span></span>
+                            <span class="plan-row-indicator d-flex align-items-center justify-content-center flex-shrink-0"><span class="user-dot" style="background:@_planDotColour;" title="@(_countryNames.GetValueOrDefault(plan.Country, $"Country {plan.Country}"))"></span></span>
                         }
-                        <span class="plan-name">@plan.Name</span>
+                        <span class="plan-name flex-grow-1 text-truncate">@plan.Name</span>
                         @if (_planIssueSeverity.TryGetValue(plan.PlanId, out var _planBadgeSev))
                         {
-                            <span class="plan-issue-badge plan-issue-badge--@_planBadgeSev.ToLowerInvariant()"
+                            <span class="plan-issue-badge d-inline-flex align-items-center justify-content-center flex-shrink-0 text-@SeverityBadgeVariant(_planBadgeSev)"
                                 title="Has @_planBadgeSev.ToLowerInvariant() issues">
-                                <svg viewBox="0 0 16 16" fill="currentColor" xmlns="http://www.w3.org/2000/svg" class="plan-issue-badge-icon">
-                                    <path d="M8 1.5L1 14h14L8 1.5zm0 2.2l5.5 9.3H2.5L8 3.7zM7.25 7v3.5h1.5V7H7.25zm0 4.5v1.5h1.5v-1.5H7.25z"/>
-                                </svg>
+                                <WarningIcon />
                             </span>
                         }
-                        <span class="plan-date">@GameSessionService.MonthToDate(plan.StartDate)</span>
+                        <span class="plan-date flex-shrink-0 text-nowrap">@GameSessionService.MonthToDate(plan.StartDate)</span>
                     </div>
                 }
             }

@@ -1,45 +1,47 @@
 ﻿@inherits GameComponentBase
-<div class="panel legend-panel">
-    <div class="panel-title legend-panel-title">
-        <span style="flex:1">Legend</span>
-        <button class="panel-close-btn" title="Close" @onclick="OnCloseThisPanel">&#10005;</button>
+@using MSPChallenge_Client_Browser.Components.Icons
+<div class="panel legend-panel panel-stack-item">
+    <div class="panel-title">
+        <span class="flex-grow-1">Legend</span>
+        <button class="panel-close-btn" title="Close" @onclick="OnCloseThisPanel">
+            <CancelIcon Width="18" Height="18"/>
+        </button>
     </div>
-    <div class="panel-content legend-panel-content">
+    <div class="panel-content d-flex flex-column gap-2">
     @for (int i = 0; i < GameUIStateService.LegendOrderLayerIds.Count; i++)
     {
         var layerId = GameUIStateService.LegendOrderLayerIds[i];
         Layer? entry = GameSessionService.LayerEntries.FirstOrDefault(e => e.LayerId == layerId);
         if (entry is null) continue;
         var idx = i; // capture for lambda
-        <div class="legend-layer" draggable="true" data-legend-idx="@idx">
-            <div class="legend-layer-header">
-                <span class="legend-drag-handle" title="Drag to reorder">
-                    <svg viewBox="0 0 8 12" width="10" height="14" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-                        <circle cx="2" cy="2" r="1"/>
-                        <circle cx="6" cy="2" r="1"/>
-                        <circle cx="2" cy="6" r="1"/>
-                        <circle cx="6" cy="6" r="1"/>
-                        <circle cx="2" cy="10" r="1"/>
-                        <circle cx="6" cy="10" r="1"/>
-                    </svg>
+        <div class="legend-layer user-select-none" draggable="true" data-legend-idx="@idx">
+            <div class="legend-layer-header d-flex align-items-center gap-2 mb-1">
+                <span class="legend-drag-handle d-flex align-items-center justify-content-center flex-shrink-0" title="Drag to reorder">
+                    <DragHandleIcon Width="10" Height="14" />
                 </span>
-                <span class="legend-name-group">
-                    <span class="legend-layer-name" title="@entry.Tooltip">@entry.DisplayName</span>
+                <span class="legend-name-group d-flex align-items-center gap-2 flex-grow-1 overflow-hidden">
+                    <span class="legend-layer-name text-truncate" title="@entry.Tooltip">@entry.DisplayName</span>
                     @if (entry.MediaUrl is not null)
                     {
-                        <a class="info-icon-link" href="@entry.MediaUrl" target="_blank" rel="noopener noreferrer" title="Open wiki page">ⓘ</a>
+                        <a class="info-icon-link" href="@entry.MediaUrl" target="_blank" rel="noopener noreferrer" title="Open wiki page">
+                            <InfoIcon />
+                        </a>
                     }
                 </span>
-                <button class="legend-hide-btn" title="Hide layer" @onclick="@(async () => await ToggleLayerAsync(entry, false))">&#10005;</button>
+                <button class="btn btn-outline-light legend-hide-btn flex-shrink-0" type="button" title="Hide layer" @onclick="@(async () => await ToggleLayerAsync(entry, false))">
+                    <CancelIcon Width="14" Height="14" />
+                </button>
             </div>
             @foreach (TypeDef td in entry.TypeDefs)
             {
-                <div class="legend-row">
-                    <span class="legend-swatch" style="background:@Utils.ConversionUtils.HexToRGB(td.Color);"></span>
-                    <span class="legend-label">@td.Label</span>
+                <div class="legend-row d-flex align-items-center gap-2">
+                    <span class="legend-swatch d-inline-block flex-shrink-0" style="background:@Utils.ConversionUtils.HexToRGB(td.Color);"></span>
+                    <span class="legend-label text-truncate">@td.Label</span>
                     @if (td.MediaUrl is not null)
                     {
-                        <a class="info-icon-link" href="@td.MediaUrl" target="_blank" rel="noopener noreferrer" title="Open wiki page">ⓘ</a>
+                        <a class="info-icon-link" href="@td.MediaUrl" target="_blank" rel="noopener noreferrer" title="Open wiki page">
+                            <InfoIcon />
+                        </a>
                     }
                 </div>
             }

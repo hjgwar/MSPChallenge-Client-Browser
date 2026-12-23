@@ -1,12 +1,8 @@
-/* â"€â"€ Full-screen splash / loading overlay â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€ */
+/* ── Full-screen splash / loading overlay ── */
 .splash-overlay {
-    position: fixed;
     inset: 0;
     z-index: 9500;
     background: #080d14 url('/img/splash.jpg') center / cover no-repeat;
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
     animation: splash-in 0.7s ease both;
 }
 
@@ -25,7 +21,6 @@
 }
 
 .splash-vignette {
-    position: absolute;
     inset: 0;
     background: linear-gradient(
         to top,
@@ -37,14 +32,9 @@
 }
 
 .splash-content {
-    position: relative;
     z-index: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
     gap: 0.9rem;
     padding: 0 2rem 7vh;
-    text-align: center;
 }
 
 .splash-logo {
@@ -73,14 +63,13 @@
     height: 2px;
     background: rgba(255, 255, 255, 0.10);
     border-radius: 2px;
-    overflow: hidden;
     margin-top: 1rem;
 }
 
 .splash-bar {
     height: 100%;
     width: 50%;
-    background: linear-gradient(90deg, transparent, #74c0fc, transparent);
+    background: linear-gradient(90deg, transparent, var(--accent-info-blue), transparent);
     border-radius: 2px;
     animation: splash-sweep 1.4s ease-in-out infinite;
 }

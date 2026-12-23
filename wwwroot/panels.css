@@ -5,16 +5,30 @@
    and other component-specific overrides — no !important needed.
    ═══════════════════════════════════════════════════════════════════════════ */
 .panel {
+    position:       relative;
+    isolation:      isolate;
+    display:        flex;
+    flex-direction: column;
+    overflow:       hidden;
+    color:          var(--ui-text);
+    border:         var(--glass-border);
+    border-radius:  var(--glass-radius);
+    box-shadow:     var(--glass-shadow);
+}
+
+/* Glass surface lives on ::before rather than .panel itself so .panel never
+   becomes a backdrop root — allowing nested child .panel popups to blur the
+   map behind them independently. */
+.panel::before {
+    content:                 '';
+    position:                absolute;
+    inset:                   0;
+    z-index:                 -1;
+    pointer-events:          none;
     background:              var(--glass-bg);
     backdrop-filter:         var(--glass-blur);
     -webkit-backdrop-filter: var(--glass-blur);
-    border-radius:           var(--glass-radius);
-    box-shadow:              var(--glass-shadow);
-    color:                   var(--ui-text);
-    border:                  var(--glass-border);
-    display:                 flex;
-    flex-direction:          column;
-    overflow:                hidden;
+    border-radius:           inherit;
 }
 
 /* ── Header bar ──────────────────────────────────────────────────────────── */
@@ -57,42 +71,143 @@
     background: rgba(255, 255, 255, 0.08);
 }
 
-/* Bar tooltip: one element on <body>, positioned by kpi-dashboard.js */
-.kpi-chart-tooltip {
-    display:        none;
-    position:       fixed;
-    z-index:        3500;
-    pointer-events: none;
-    white-space:    nowrap;
-    padding:        0.2rem 0.7rem;
-    border-radius:  1rem;
-    background:     var(--glass-bg-title);
-    color:          var(--ui-text-title);
-    box-shadow:     var(--glass-shadow-lg);
+/* ── Floating side-panel shell (anchored left of a right-edge panel) ────── */
+.panel-side {
+    position:  absolute;
+    right:     calc(100% + var(--right-panel-gap, 0.5rem) + var(--panel-connector-protrusion, 9px));
+    bottom:    -0.25rem;
+    width:     320px;
+    max-width: min(320px, calc(100vw - 5rem));
+    overflow:  visible;
+    z-index:   9650;
 }
 
-/* One row per plan when a plan-implementation marker's tooltip covers several plans (see
-   kpi-dashboard.js's markerTooltipHtml) — built with innerHTML, so this must stay a plain,
-   non-Blazor-scoped rule here rather than in a component's .razor.css. Reuses .user-dot (app.css)
-   for the team-colour indicator, matching the Plans panel's own row style. */
-.kpi-plan-marker-tooltip-row {
-    display:     flex;
-    align-items: center;
-    gap:         0.35rem;
+.panel-side::after {
+    content:        '';
+    position:       absolute;
+    right:          -7px;
+    bottom:         0.8rem;
+    width:          12px;
+    height:         12px;
+    background:     var(--glass-bg);
+    border-top:     var(--glass-border);
+    border-right:   var(--glass-border);
+    transform:      rotate(45deg);
+    pointer-events: none;
 }
-.kpi-plan-marker-tooltip-row + .kpi-plan-marker-tooltip-row {
-    margin-top: 0.2rem;
+
+.panel-side-header {
+    display:         flex;
+    align-items:     center;
+    justify-content: space-between;
+    gap:             0.4rem;
+    padding:         0.35rem 0.55rem 0.3rem 0.75rem;
+    border-bottom:   var(--glass-sep);
+    position:        relative;
+}
+
+.panel-side-body {
+    padding:        0.5rem;
+    display:        flex;
+    flex-direction: column;
+    gap:            0.35rem;
+    max-height:     40vh;
+    background:     var(--glass-bg-subtle);
+    overflow-y:     auto;
+}
+
+.panel-side-empty {
+    color:   var(--ui-text-muted);
+    padding: 0.2rem 0.15rem;
+}
+
+/* ── Resizable panel stacked in a sidebar column (layers/legend/users) ──── */
+.panel-stack-item {
+    width:         100%;
+    box-sizing:    border-box;
+    min-height:    2.5rem;
+    resize:        vertical;
+    margin-bottom: 0.5rem;
 }
 
 .panel-center-overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
     background: rgba(0, 0, 0, 0.5);
     z-index: 9700;
+}
+
+.panel-collapsible-section-hdr {
     display: flex;
     align-items: center;
-    justify-content: center;
+    padding: 0.32rem 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: var(--ui-text-muted);
+    cursor: pointer;
+    user-select: none;
+    list-style: none;
+    gap: 0.3rem;
+}
+
+.panel-collapsible-section-hdr::-webkit-details-marker { 
+    display: none; 
+}
+
+.panel-collapsible-section-hdr::before {
+    content: '\25BC';
+    transition: transform 0.15s;
+}
+
+.panel-collapsible-section[open] > .panel-collapsible-section-hdr::before {
+    transform: rotate(0deg);
+}
+
+.panel-collapsible-section:not([open]) > .panel-collapsible-section-hdr::before {
+    transform: rotate(-90deg);
+}
+
+/* A collapsible section nested inside another one (e.g. a category >
+   subcategory layer tree) is indented to keep the hierarchy visible, while
+   reusing the exact same header look and rotating-chevron behaviour at
+   every nesting level — no separate class set needed per level. */
+.panel-collapsible-section .panel-collapsible-section {
+    margin-left: 0.5rem;
+}
+
+/* ── Plan-detail section shell (shared by PlanDetails & PlanCreation) ───── */
+.plan-detail-header {
+    display:       flex;
+    align-items:   flex-start;
+    gap:           0.4rem;
+    padding:       0.5rem 0.55rem 0.5rem 0.75rem;
+    border-bottom: var(--glass-sep);
+    flex-shrink:   0;
+}
+
+.plan-detail-header-body {
+    flex:           1;
+    min-width:      0;
+    display:        flex;
+    flex-direction: column;
+    gap:            0.15rem;
+}
+
+.plan-detail-section {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    overflow:      hidden;
+}
+
+.plan-detail-section:last-of-type {
+    border-bottom: none;
+}
+
+.plan-detail-section-body {
+    padding:        0 1.5rem 0.3rem 1.5rem;
+    display:        flex;
+    flex-direction: column;
+    gap:            0.28rem;
+}
+
+.plan-detail-scroll {
+    flex:       1;
+    overflow-x: visible;
 }

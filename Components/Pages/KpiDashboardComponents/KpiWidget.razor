@@ -1,23 +1,26 @@
-@using MSPChallenge_Client_Browser.Models
 @inherits PlanMarkerWidgetBase
+@using MSPChallenge_Client_Browser.Models
+@using MSPChallenge_Client_Browser.Components.Icons
 <div id="@_widgetId" class="panel kpi-widget" style="@PositionStyle">
-    <div class="panel-title kpi-widget-title">
-        <span class="kpi-widget-title-text">@(Category.Definition.CategoryDisplayName ?? Category.Definition.CategoryName)</span>
+    <div class="panel-title kpi-widget-title justify-content-start">
+        <span class="kpi-widget-title-text flex-grow-1 text-truncate text-start">@(Category.Definition.CategoryDisplayName ?? Category.Definition.CategoryName)</span>
         <button class="kpi-widget-fav-btn @(Instance.IsFavourite ? "kpi-widget-fav-btn--active" : "")"
                 type="button" title="@(Instance.IsFavourite ? "Remove from favourites" : "Add to favourites")"
                 @onclick="ToggleFavouriteAsync">★</button>
-        <button class="panel-close-btn" type="button" title="Remove widget" @onclick="RemoveAsync">&#10005;</button>
+        <button class="panel-close-btn" type="button" title="Remove widget" @onclick="RemoveAsync">
+            <CancelIcon Width="18" Height="18"/>
+        </button>
     </div>
-    <div class="panel-content kpi-widget-content">
+    <div class="panel-content kpi-widget-content d-flex flex-column">
         @if (CountryValues.Count() > 1)
         {
-            <div class="kpi-widget-seriesbar">
-                <button id="@_filterButtonId" type="button" class="kpi-series-filter-btn" title="Choose which bars to show"
+            <div class="kpi-widget-seriesbar d-flex align-items-start gap-2 flex-shrink-0">
+                <button id="@_filterButtonId" type="button" class="btn btn-glass kpi-series-filter-btn d-flex align-items-center gap-2 flex-shrink-0 text-nowrap" title="Choose which bars to show"
                         @onclick="ToggleFilterAsync">
                     <span>@FilterSummary</span>
                     <span class="kpi-series-filter-chevron"></span>
                 </button>
-                <label class="kpi-widget-combine" title="@CombineTitle">
+                <label class="btn btn-glass kpi-widget-combine d-flex align-items-center gap-2 flex-shrink-0 text-nowrap" title="@CombineTitle">
                     <input type="checkbox" checked="@Instance.CombineBars" @onchange="OnCombineChangedAsync" />
                     @CombineLabel
                 </label>
@@ -25,9 +28,9 @@
                     @foreach (var value in VisibleValues)
                     {
                         var name = SeriesName(value);
-                        <span class="kpi-widget-legend-item" title="@name">
-                            <span class="kpi-widget-legend-swatch" style="background:@ColorOf(value)"></span>
-                            <span class="kpi-widget-legend-label">@name</span>
+                        <span class="kpi-widget-legend-item d-flex align-items-center gap-1" title="@name">
+                            <span class="kpi-widget-legend-swatch flex-shrink-0" style="background:@ColorOf(value)"></span>
+                            <span class="kpi-widget-legend-label text-truncate">@name</span>
                         </span>
                     }
                 </div>
@@ -40,19 +43,19 @@
 @* Outside the panel on purpose: the panel clips its content, and the list must be able to extend past the widget. *@
 @if (_filterOpen)
 {
-    <div class="kpi-series-filter-backdrop" @onclick="CloseFilter"></div>
-    <div class="kpi-series-filter-popup" style="@FilterPopupStyle">
-        <div class="kpi-series-filter-actions">
-            <button type="button" class="kpi-series-filter-action" @onclick="ShowAllSeriesAsync">All</button>
-            <button type="button" class="kpi-series-filter-action" @onclick="HideAllSeriesAsync">None</button>
+    <div class="kpi-series-filter-backdrop position-fixed" @onclick="CloseFilter"></div>
+    <div class="kpi-series-filter-popup position-fixed" style="@FilterPopupStyle">
+        <div class="kpi-series-filter-actions d-flex gap-2">
+            <button type="button" class="btn btn-glass btn-glass-solid kpi-series-filter-action" @onclick="ShowAllSeriesAsync">All</button>
+            <button type="button" class="btn btn-glass btn-glass-solid kpi-series-filter-action" @onclick="HideAllSeriesAsync">None</button>
         </div>
         @foreach (var value in CountryValues)
         {
             var current = value;
-            <label class="kpi-series-filter-item">
+            <label class="kpi-series-filter-item d-flex align-items-center gap-2">
                 <input type="checkbox" checked="@IsVisible(current)"
                        @onchange="@(e => SetSeriesVisibleAsync(current, e.Value is true))" />
-                <span class="kpi-widget-legend-swatch" style="background:@ColorOf(current)"></span>
+                <span class="kpi-widget-legend-swatch flex-shrink-0" style="background:@ColorOf(current)"></span>
                 <span>@SeriesName(current)</span>
             </label>
         }

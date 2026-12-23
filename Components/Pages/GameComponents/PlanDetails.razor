@@ -1,13 +1,16 @@
 @inherits GameComponentBase
 @using MSPChallenge_Client_Browser.Components.Pages.GameComponents.PlanComponents
+@using MSPChallenge_Client_Browser.Components.Icons
 <ConfirmDialog @ref="cancelDialog" />
-<div class="panel plan-detail-panel">
-    <div class="panel-title plan-detail-panel-title">
+<div class="panel overflow-visible">
+    <div class="panel-title">
         @(GameUIStateService.EditMode ? "Edit Plan" : "Active Plan")
-        <button class="panel-close-btn" title="Close" @onclick="@(async () => await ClosePlanDetailAsync())">&#10005;</button>
+        <button class="panel-close-btn" title="Close" @onclick="@(async () => await ClosePlanDetailAsync())">
+            <CancelIcon Width="18" Height="18"/>    
+        </button>
     </div>
     <div class="plan-detail-header">
-        <span class="user-dot" style="background:@_detailDotColour;flex-shrink:0" title="@_detailCountryName"></span>
+        <span class="user-dot align-self-start mt-1 flex-shrink-0" style="background:@_detailDotColour;" title="@_detailCountryName"></span>
         <div class="plan-detail-header-body">
             <PlanNameDesc @ref="PlanNameDescInstance" 
                           Plan="@_detailPlan" 
@@ -16,9 +19,10 @@
                           DescriptionChanged="@OnPlanDescriptionChanged" />
         </div>
     </div>
-    <div class="plan-detail-scroll">
-    <details class="plan-detail-section plan-detail-section--state" open>
-        <summary class="plan-detail-section-hdr">Plan Info</summary>
+    <div class="plan-detail-scroll pe-none">
+    @* Plan state section must stay visible so the state picker popup can escape its bounds *@
+    <details class="panel-collapsible-section overflow-visible" open>
+        <summary class="panel-collapsible-section-hdr">Plan Info</summary>
         <div class="plan-detail-section-body">
             <PlanStartDate @ref="PlanStartDateInstance" 
                            Plan="@_detailPlan" 
@@ -29,16 +33,17 @@
             <PlanState @ref="PlanStateInstance" Plan="@_detailPlan" SelectedPlanApprovalRequired="_selectedPlanApprovalRequired" SelectedPlanIssues="@_selectedPlanIssues" OnSubPanelOpening="CloseAllSubPanels" />
         </div>
     </details>
-    <details class="plan-detail-section plan-detail-section--communication" open>
-        <summary class="plan-detail-section-hdr">Communication</summary>
+    <details class="panel-collapsible-section overflow-visible" open>
+        <summary class="panel-collapsible-section-hdr">Communication</summary>
         <div class="plan-detail-section-body">
             <PlanApproval @ref="PlanApprovalInstance" @bind-SelectedPlanApprovalRequired="_selectedPlanApprovalRequired" OnSubPanelOpening="CloseAllSubPanels" />
             <PlanMessages @ref="PlanMessagesInstance" OnSubPanelOpening="CloseAllSubPanels" />
             <PlanIssues @ref="PlanIssuesInstance" Map="@Map" @bind-SelectedPlanIssues="_selectedPlanIssues" OnSubPanelOpening="CloseAllSubPanels" />
         </div>
     </details>
-    <details class="plan-detail-section @(GameUIStateService.EditMode ? "plan-detail-section--policies-picker" : "")" open>
-        <summary class="plan-detail-section-hdr">Policies</summary>
+    @* The policies section must not clip its side-panel when picker is open *@
+    <details class="panel-collapsible-section plan-detail-section @(GameUIStateService.EditMode ? "overflow-visible" : "")" open>
+        <summary class="panel-collapsible-section-hdr">Policies</summary>
         <div class="plan-detail-section-body">
             <PlanPolicies @ref="PlanPoliciesInstance" 
                           Plan="@_detailPlan" 
@@ -47,8 +52,8 @@
                           OnSubPanelOpening="CloseAllSubPanels" />
         </div>
     </details>
-    <details class="plan-detail-section @(GameUIStateService.EditMode ? "plan-detail-section--layers-picker" : "")" open>
-        <summary class="plan-detail-section-hdr">Data Layers</summary>
+    <details class="panel-collapsible-section plan-detail-section @(GameUIStateService.EditMode ? "overflow-visible" : "")" open>
+        <summary class="panel-collapsible-section-hdr">Data Layers</summary>
         <div class="plan-detail-section-body">
             <PlanLayers @ref="PlanLayersInstance" 
                         Plan="@_detailPlan"
@@ -63,22 +68,22 @@
     {
         @if (!string.IsNullOrWhiteSpace(_editError))
         {
-            <div class="plan-edit-error">@_editError</div>
+            <div class="plan-edit-error text-danger">@_editError</div>
         }
         @if (_editSaving)
         {
-            <div class="plan-edit-status">Saving changes&#8230;</div>
+            <div class="plan-edit-status text-center">Saving changes&#8230;</div>
         }
         <div class="plan-edit-footer">
-            <button class="plan-edit-footer-btn plan-edit-footer-btn--cancel"
+            <button class="btn btn-secondary w-50"
                     type="button" disabled="@_editSaving"
                     @onclick="CancelEditAsync">
-                &#8249; Cancel
+                Cancel
             </button>
-            <button class="plan-edit-footer-btn plan-edit-footer-btn--accept"
+            <button class="btn btn-primary w-50"
                     type="button" disabled="@_editSaving"
                     @onclick="SavePlanAsync">
-                Accept &#8250;
+                Accept
             </button>
         </div>
     }
@@ -86,9 +91,11 @@
     {
         @if (!string.IsNullOrWhiteSpace(_enterEditError))
         {
-            <div class="plan-edit-error">@_enterEditError</div>
+            <div class="plan-edit-error text-danger">@_enterEditError</div>
         }
-        <button class="plan-edit-btn" @onclick="EnterEditModeAsync">Enter Edit Mode</button>
+        <div class="mx-3 mb-2">
+            <button class="btn btn-outline-secondary w-100" @onclick="EnterEditModeAsync">Enter Edit Mode</button>
+        </div>
     }
 </div>
 
