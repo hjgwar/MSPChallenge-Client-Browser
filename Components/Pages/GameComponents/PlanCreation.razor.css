@@ -7,14 +7,10 @@
 
 /* Year + Month dropdowns */
 .plan-edit-date-row {
-    display: flex;
     gap: 0.35rem;
-    align-items: center;
 }
 
 .plan-edit-date-wrapper {
-    display: flex;
-    flex-direction: column;
     gap: 0.2rem;
 }
 

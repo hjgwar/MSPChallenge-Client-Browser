@@ -32,7 +32,6 @@
 .map-popup-body th {
     color: var(--ui-text-muted);
     font-weight: 500;
-    white-space: nowrap;
     padding-right: 0.6rem;
     width: 1%;
 }

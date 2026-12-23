@@ -2,7 +2,7 @@
 @using MSPChallenge_Client_Browser.Components.Icons
 @inherits GameComponentBase
 <ConfirmDialog @ref="forceUnlockDialog" />
-<div class="panel plans-panel" id="plans-panel-float">
+<div class="panel plans-panel position-fixed" id="plans-panel-float">
     <div class="panel-title plans-panel-header plans-panel-drag-handle user-select-none">
         Plans
         <button class="panel-close-btn" title="Close" @onclick="@(() => SetPlansPanelOpen(false))">

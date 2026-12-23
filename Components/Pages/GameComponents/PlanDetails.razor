@@ -19,8 +19,9 @@
                           DescriptionChanged="@OnPlanDescriptionChanged" />
         </div>
     </div>
-    <div class="plan-detail-scroll">
-    <details class="panel-collapsible-section plan-detail-section--state" open>
+    <div class="plan-detail-scroll pe-none">
+    @* Plan state section must stay visible so the state picker popup can escape its bounds *@
+    <details class="panel-collapsible-section overflow-visible" open>
         <summary class="panel-collapsible-section-hdr">Plan Info</summary>
         <div class="plan-detail-section-body">
             <PlanStartDate @ref="PlanStartDateInstance" 
@@ -32,7 +33,7 @@
             <PlanState @ref="PlanStateInstance" Plan="@_detailPlan" SelectedPlanApprovalRequired="_selectedPlanApprovalRequired" SelectedPlanIssues="@_selectedPlanIssues" OnSubPanelOpening="CloseAllSubPanels" />
         </div>
     </details>
-    <details class="panel-collapsible-section plan-detail-section--communication" open>
+    <details class="panel-collapsible-section overflow-visible" open>
         <summary class="panel-collapsible-section-hdr">Communication</summary>
         <div class="plan-detail-section-body">
             <PlanApproval @ref="PlanApprovalInstance" @bind-SelectedPlanApprovalRequired="_selectedPlanApprovalRequired" OnSubPanelOpening="CloseAllSubPanels" />
@@ -40,7 +41,8 @@
             <PlanIssues @ref="PlanIssuesInstance" Map="@Map" @bind-SelectedPlanIssues="_selectedPlanIssues" OnSubPanelOpening="CloseAllSubPanels" />
         </div>
     </details>
-    <details class="panel-collapsible-section plan-detail-section @(GameUIStateService.EditMode ? "plan-detail-section--policies-picker" : "")" open>
+    @* The policies section must not clip its side-panel when picker is open *@
+    <details class="panel-collapsible-section plan-detail-section @(GameUIStateService.EditMode ? "overflow-visible" : "")" open>
         <summary class="panel-collapsible-section-hdr">Policies</summary>
         <div class="plan-detail-section-body">
             <PlanPolicies @ref="PlanPoliciesInstance" 
@@ -50,7 +52,7 @@
                           OnSubPanelOpening="CloseAllSubPanels" />
         </div>
     </details>
-    <details class="panel-collapsible-section plan-detail-section @(GameUIStateService.EditMode ? "plan-detail-section--layers-picker" : "")" open>
+    <details class="panel-collapsible-section plan-detail-section @(GameUIStateService.EditMode ? "overflow-visible" : "")" open>
         <summary class="panel-collapsible-section-hdr">Data Layers</summary>
         <div class="plan-detail-section-body">
             <PlanLayers @ref="PlanLayersInstance" 
@@ -70,7 +72,7 @@
         }
         @if (_editSaving)
         {
-            <div class="plan-edit-status">Saving changes&#8230;</div>
+            <div class="plan-edit-status text-center">Saving changes&#8230;</div>
         }
         <div class="plan-edit-footer">
             <button class="btn btn-secondary w-50"

@@ -1,9 +1,5 @@
 /* Dev WebSocket console bar */
 .ws-console {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
     z-index: 9200;
     height: 18vh;
     min-height: 80px;
@@ -12,18 +8,13 @@
     overflow: hidden;
     background: rgba(13, 17, 23, 0.96);
     border-top: 1px solid rgba(255, 255, 255, 0.1);
-    display: flex;
-    flex-direction: column;
     font-family: 'Consolas', 'SFMono-Regular', monospace;
 }
 
 .ws-console-header {
-    display: flex;
-    align-items: center;
     gap: 0.6rem;
     padding: 0.2rem 0.6rem;
     border-bottom: 1px solid rgba(255,255,255,0.08);
-    flex-shrink: 0;
 }
 
 .ws-console-title {
@@ -34,7 +25,6 @@
 
 .ws-console-count {
     color: var(--bs-secondary);
-    flex: 1;
 }
 
 .ws-console-clear {
@@ -59,15 +49,7 @@
     font-style: italic;
 }
 
-.ws-console-body {
-    overflow-y: auto;
-    flex: 1;
-}
-
 .ws-log-row {
-    display: flex;
-    align-items: baseline;
-    gap: 0.5rem;
     padding: 0.1rem 0.6rem;
     border-bottom: 1px solid rgba(255,255,255,0.04);
     line-height: 1.4;
@@ -84,20 +66,13 @@
 
 .ws-log-time {
     color: var(--bs-secondary);
-    white-space: nowrap;
-    flex-shrink: 0;
 }
 
 .ws-log-header {
     color: #63e6be;
-    white-space: nowrap;
-    flex-shrink: 0;
     min-width: 12em;
 }
 
 .ws-log-raw {
     color: var(--ui-text-muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }

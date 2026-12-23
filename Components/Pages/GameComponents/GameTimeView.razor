@@ -1,37 +1,37 @@
 @using MSPChallenge_Client_Browser.Utils
 @using MSPChallenge_Client_Browser.Components.Icons
 @inherits GameComponentBase
-<div class="panel game-bar">
-    <div class="game-bar-row">
-        <div class="game-bar-clock">
+<div class="panel game-bar flex-shrink-0">
+    <div class="game-bar-row d-flex align-items-center">
+        <div class="game-bar-clock flex-shrink-0 d-flex align-items-center">
             <ClockIcon Width="28" Height="28"/>
         </div>
-        <div class="game-bar-body">
-            <div class="game-bar-date">@GameSessionService.MonthToDate(GameSessionService.GameCurrentMonth)</div>
-            <div class="game-bar-timeline">
-                <span class="game-bar-year">@GameSessionService.GameStartYear</span>
-                <div class="game-bar-track">
+        <div class="game-bar-body flex-grow-1 d-flex flex-column">
+            <div class="game-bar-date text-center">@GameSessionService.MonthToDate(GameSessionService.GameCurrentMonth)</div>
+            <div class="game-bar-timeline d-flex align-items-center">
+                <span class="game-bar-year flex-shrink-0">@GameSessionService.GameStartYear</span>
+                <div class="game-bar-track position-relative">
                     <div class="game-bar-fill" style="width:@(BarProgress.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))%"></div>
-                    <div class="game-bar-needle" style="left:@(BarProgress.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))%"></div>
+                    <div class="game-bar-needle position-absolute" style="left:@(BarProgress.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))%"></div>
                     @if (GameSessionService.SelectedPlan is not null)
                     {
-                        <div class="game-bar-plan-needle" style="left:@(BarNeedle())%"
+                        <div class="game-bar-plan-needle position-absolute" style="left:@(BarNeedle())%"
                             title="Plan time: @GameSessionService.MonthToDate(GameSessionService.SelectedPlan.StartDate)"></div>
                     }
                 </div>
-                <span class="game-bar-year">@GameSessionService.GameEndYear</span>
+                <span class="game-bar-year flex-shrink-0">@GameSessionService.GameEndYear</span>
             </div>
         </div>
         @if (UserSessionService.IsAdmin)
         {
-            <button type="button" class="game-bar-state game-bar-state--clickable" @onclick="ToggleTimeManager">
+            <button type="button" class="game-bar-state game-bar-state--clickable flex-shrink-0 d-flex flex-column align-items-end" @onclick="ToggleTimeManager">
                 <div class="game-bar-state-label">@ConversionUtils.GameStateLabel(GameSessionService.GameState)</div>
                 <div class="game-bar-timeleft">@ConversionUtils.FormatTimeLeft(GameSessionService.EraTimeLeft)</div>
             </button>
         }
         else
         {
-            <div class="game-bar-state">
+            <div class="game-bar-state flex-shrink-0 d-flex flex-column align-items-end">
                 <div class="game-bar-state-label">@ConversionUtils.GameStateLabel(GameSessionService.GameState)</div>
                 <div class="game-bar-timeleft">@ConversionUtils.FormatTimeLeft(GameSessionService.EraTimeLeft)</div>
             </div>
@@ -39,13 +39,13 @@
     </div>
     @if (GameSessionService.SelectedPlan is not null)
     {
-        <div class="game-bar-plan-view">
-            <div class="game-bar-plan-time">
+        <div class="game-bar-plan-view d-flex flex-column align-items-center">
+            <div class="game-bar-plan-time d-flex align-items-center justify-content-center text-nowrap">
                 <EyeIcon />
                 <span class="game-bar-plan-time-label">Viewing plan</span>
                 <span class="game-bar-plan-time-date">@GameSessionService.MonthToDate(GameSessionService.SelectedPlan.StartDate)</span>
             </div>
-            <div class="game-bar-plan-modes">
+            <div class="game-bar-plan-modes d-flex w-100">
                 <button class="btn btn-outline-secondary plan-mode-btn d-flex flex-column align-items-center gap-1 flex-fill @(GameUIStateService.PlanViewMode == PlanViewMode.Original ? "plan-mode-btn--active" : "")"
                         type="button"
                         title="Show original data only"

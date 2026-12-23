@@ -1,10 +1,10 @@
 /* Plans panel — free-floating, centred by default, draggable via header.
-   Positioning/transform is kept bespoke (not Bootstrap's top-50/translate-middle
+   top/left/transform are kept bespoke (not Bootstrap's top-50/translate-middle
    utilities): map.js cancels the centering by setting a plain inline
    transform:none while dragging, which a Bootstrap !important utility would
-   override and break. */
+   override and break. position-fixed itself is a safe utility (JS never
+   touches the position property, only transform). */
 .plans-panel {
-    position: fixed;
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
@@ -14,7 +14,6 @@
     min-height: 120px;
     min-width: 240px;
     max-height: 80vh;
-    box-sizing: border-box;
     resize: both;
     box-shadow: var(--glass-shadow-lg);
 }

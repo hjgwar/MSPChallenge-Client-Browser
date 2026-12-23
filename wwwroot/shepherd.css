@@ -89,5 +89,5 @@
 /* Glow & outline on the element highlighted by Shepherd */
 .shepherd-target-highlight,
 .shepherd-target.shepherd-enabled {
-    box-shadow: 0 0 0 5px rgba(255, 215, 0, 0.9) !important;
+    box-shadow: 0 0 0 5px rgba(var(--accent-gold-rgb), 0.9) !important;
 }

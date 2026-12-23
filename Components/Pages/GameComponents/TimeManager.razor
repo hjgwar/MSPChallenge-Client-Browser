@@ -1,6 +1,6 @@
 @inherits GameComponentBase
 @using MSPChallenge_Client_Browser.Components.Icons
-<div class="panel-center-overlay">
+<div class="panel-center-overlay position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center">
     <div class="panel" @onclick:stopPropagation="true">
         <div class="panel-title">
             Time Manager 
@@ -51,21 +51,21 @@
             </div>
         </div>
         <div class="time-manager-controls d-flex justify-content-center gap-3 p-3">
-            <button class="btn btn-outline-secondary time-manager-control-btn"
+            <button class="btn btn-outline-secondary time-manager-control-btn d-flex align-items-center justify-content-center"
                     type="button"
                     disabled="@(!CanPlay)" 
                     @onclick="OnPlay"
                     title="Play">
                 <PlayIcon Width="20" Height="20" />
             </button>
-            <button class="btn btn-outline-secondary time-manager-control-btn"
+            <button class="btn btn-outline-secondary time-manager-control-btn d-flex align-items-center justify-content-center"
                     type="button"
                     disabled="@(!CanPause)" 
                     @onclick="OnPause"
                     title="Pause">
                 <PauseIcon Width="20" Height="20" />
             </button>
-            <button class="btn btn-outline-secondary time-manager-control-btn"
+            <button class="btn btn-outline-secondary time-manager-control-btn d-flex align-items-center justify-content-center"
                     type="button"
                     disabled="@(!CanFastForward)" 
                     @onclick="OnFastForward"

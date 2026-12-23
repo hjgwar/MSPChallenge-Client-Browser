@@ -73,11 +73,11 @@
 {
     @if (!string.IsNullOrEmpty(errorMessage))
     {
-        <div class="map-error-overlay">
+        <div class="map-error-overlay position-fixed start-50 translate-middle-x text-center">
             @errorMessage
             @if (!string.IsNullOrEmpty(errorDetail))
             {
-                <pre class="map-error-detail">@errorDetail</pre>
+                <pre class="map-error-detail text-start">@errorDetail</pre>
             }
         </div>
     }
@@ -87,6 +87,6 @@
     }
     else
     {
-        <button class="ws-console-show-btn" @onclick="@(() => _wsLogVisible = true)" title="Show WebSocket Log">WS</button>
+        <button class="ws-console-show-btn position-fixed" @onclick="@(() => _wsLogVisible = true)" title="Show WebSocket Log">WS</button>
     }
 }

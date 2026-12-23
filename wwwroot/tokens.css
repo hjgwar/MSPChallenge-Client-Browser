@@ -34,7 +34,8 @@
    --glass-shadow-lg:      0 4px 24px rgba(0, 0, 0, 0.60);
    --glass-radius:         1rem;
    --glass-radius-title:   var(--glass-radius) var(--glass-radius) 0 0;  /* top corners only */
-   --glass-border:         1px solid rgba(255, 255, 255, 0.08);
+   --glass-border-color:   rgba(255, 255, 255, 0.08);
+   --glass-border:         1px solid var(--glass-border-color);
    --glass-swatch-border:  1px solid rgba(255, 255, 255, 0.2);  /* small colour dot/swatch outline (user-dot, legend-swatch) */
    --glass-sep:            1px solid rgba(255, 255, 255, 0.12);
 

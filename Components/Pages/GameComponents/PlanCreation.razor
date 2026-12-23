@@ -20,8 +20,8 @@
             <div class="plan-detail-section-body">
                 <div class="plan-detail-info-row d-flex align-items-center gap-2">
                     <ClockIcon />
-                    <div class="plan-edit-date-wrapper">
-                        <div class="plan-edit-date-row">
+                    <div class="plan-edit-date-wrapper d-flex flex-column">
+                        <div class="plan-edit-date-row d-flex align-items-center">
                             <select class="form-select form-select-sm @(!CreatePlanStartDateValid ? "text-danger" : "")" @bind="_createPlanStartMonth" disabled="@_createPlanSaving">
                                 @for (int m = 1; m <= 12; m++)
                                 {

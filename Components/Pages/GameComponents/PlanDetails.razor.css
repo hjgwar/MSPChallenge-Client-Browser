@@ -1,13 +1,5 @@
 /* Plan detail panel — shared shell (header/section/scroll base) lives in
    panels.css; only PlanDetails-specific overrides remain here. */
-.plan-detail-section--communication {
-    overflow: visible;
-}
-
-/* Plan state section must stay visible so the state picker popup can escape its bounds */
-.plan-detail-section--state {
-    overflow: visible;
-}
 
 /*
  * The margin-left + padding-left trick extends the overflow clipping rect
@@ -20,8 +12,6 @@
     margin-left: -340px;
     padding-left: 340px;
     width: calc(100% + 340px);
-    box-sizing: border-box;
-    pointer-events: none;
 }
 
 .plan-detail-scroll > * {
@@ -36,14 +26,4 @@
 .plan-edit-status {
     margin: 0.3rem 0.75rem 0;
     color: var(--ui-text-muted);
-    text-align: center;
-}
-
-/* The policies section must not clip its side-panel when picker is open */
-.plan-detail-section--policies-picker {
-    overflow: visible;
-}
-
-.plan-detail-section--layers-picker {
-    overflow: visible;
 }
