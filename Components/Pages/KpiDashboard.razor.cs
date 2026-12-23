@@ -22,7 +22,6 @@ public partial class KpiDashboard : ComponentBase, IDisposable
         GameState.EnergyKpiCategories.Count > 0;
 
     private int OwnCountryId => UserSessionService.User.Country.Id;
-    private string OwnCountryName => UserSessionService.User.Country.Name;
 
     protected override void OnInitialized()
     {
@@ -220,21 +219,4 @@ public partial class KpiDashboard : ComponentBase, IDisposable
         var id => id.Value,
     };
 
-    private string SelectedCountryIdString => ActiveSelectedCountryId switch
-    {
-        null => "own",
-        0    => "all",
-        var id => id.Value.ToString(),
-    };
-
-    private void OnCountryChanged(ChangeEventArgs e)
-    {
-        var raw = e.Value?.ToString();
-        ActiveSelectedCountryId = raw switch
-        {
-            null or "" or "own" => null,
-            "all"               => 0,
-            _                   => int.Parse(raw),
-        };
-    }
 }

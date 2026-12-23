@@ -93,6 +93,10 @@ public sealed partial class GameSessionService : IAsyncDisposable
             ? messages
             : Array.Empty<PlanMessage>();
 
+    // ── Objectives (from Game/Latest "objectives", an append-only delta — see Objective's doc) ──
+    public IReadOnlyList<Objective> Objectives => _objectives;
+    private readonly List<Objective> _objectives = new();
+
     // ── Dependency graph data (from Game/Config) ───────────────────────────────
     public IReadOnlyList<DependencyGroup> DependencyGroups { get; private set; } = [];
     public IReadOnlyList<DependencyLink>  DependencyLinks  { get; private set; } = [];
@@ -204,6 +208,38 @@ public sealed partial class GameSessionService : IAsyncDisposable
 
             foreach (var kvp in parsedPlanMessages)
                 MergePlanMessages(kvp.Key, kvp.Value);
+        }
+
+        // Objectives: append-only delta — upsert by objective_id, except active:"0" which means
+        // "deleted" and is removed from the stored list entirely (see Objective's doc comment).
+        if (payload.TryGetProperty("objectives", out var objEl) && objEl.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var o in objEl.EnumerateArray())
+            {
+                var objectiveId = ConversionUtils.GetIntProp(o, "objective_id");
+                if (objectiveId <= 0) continue;
+
+                var active = ConversionUtils.GetIntProp(o, "active");
+                if (active == 0)
+                {
+                    _objectives.RemoveAll(e => e.ObjectiveId == objectiveId);
+                    continue;
+                }
+
+                var entry = new Objective(
+                    ObjectiveId: objectiveId,
+                    CountryId: ConversionUtils.GetIntProp(o, "country_id"),
+                    Title: ConversionUtils.GetStringProp(o, "title") ?? "",
+                    Description: ConversionUtils.GetStringProp(o, "description") ?? "",
+                    Deadline: ConversionUtils.GetIntProp(o, "deadline"),
+                    Complete: ConversionUtils.GetIntProp(o, "complete") != 0);
+
+                var objIdx = _objectives.FindIndex(e => e.ObjectiveId == objectiveId);
+                if (objIdx >= 0)
+                    _objectives[objIdx] = entry;
+                else
+                    _objectives.Add(entry);
+            }
         }
 
         // KPI values (Ecology/Shipping/Other; Energy/CEL has its own dedicated pipeline — see
@@ -473,6 +509,7 @@ public sealed partial class GameSessionService : IAsyncDisposable
         _plans.Clear();
         _planMessagesByPlanId.Clear();
         _nextPlanMessageSequence = 1;
+        _objectives.Clear();
         ResetEnergyState();
         ResetLayerMetricsState();
 

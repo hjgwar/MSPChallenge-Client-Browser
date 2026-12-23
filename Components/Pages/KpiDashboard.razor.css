@@ -10,10 +10,6 @@
     padding:      0.5rem 0.75rem;
 }
 
-.kpi-country-selector > label {
-    color:     var(--ui-text-secondary);
-}
-
  
 /* No negative z-index: that would put this layer behind the layout's <main>/<article>,
    which would then swallow every click. Background image comes from the shared

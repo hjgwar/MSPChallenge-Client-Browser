@@ -18,7 +18,11 @@
             @onclick="GameUIStateService.ToggleCreatePlanPanel">
         <AddNewIcon Width="18" Height="18" />
     </button>
-    <button id="dependencies-button" class="btn btn-outline-light sidebar-btn d-flex align-items-center justify-content-center flex-shrink-0 mt-4" type="button" title="Dependencies"
+    <button class="btn btn-outline-light sidebar-btn d-flex align-items-center justify-content-center flex-shrink-0 mt-4 @(GameUIStateService.ObjectivesPanelOpen ? "sidebar-btn--active" : "")" type="button" title="Objectives"
+            @onclick="GameUIStateService.ToggleObjectivesPanel">
+        <ClipboardIcon Width="18" Height="18" />
+    </button>
+    <button id="dependencies-button" class="btn btn-outline-light sidebar-btn d-flex align-items-center justify-content-center flex-shrink-0" type="button" title="Dependencies"
             @onclick="OpenDependenciesPage">
         <NetworkGraphIcon Width="18" Height="18" />
     </button>

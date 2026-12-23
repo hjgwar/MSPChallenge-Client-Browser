@@ -69,6 +69,10 @@
     <TimeManager OnCloseThisPanel="GameTimeViewer.ToggleTimeManager" />
 }
 
+@if (GameUIStateService.ObjectivesPanelOpen) {
+    <ObjectivesPanel OnCloseThisPanel="GameUIStateService.ToggleObjectivesPanel" />
+}
+
 @if (HostEnvironment.IsDevelopment())
 {
     @if (!string.IsNullOrEmpty(errorMessage))
