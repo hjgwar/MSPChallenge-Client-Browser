@@ -177,7 +177,7 @@ public partial class PlanDetails : GameComponentBase, IDisposable
         _editStartYear = year;
     }
 
-    private async Task ClosePlanDetailAsync()
+    public async Task ClosePlanDetailAsync()
     {
         if (GameUIStateService.EditMode)
             await CancelEditAsync();
@@ -388,7 +388,7 @@ public partial class PlanDetails : GameComponentBase, IDisposable
         StateHasChanged();
     }
 
-    private async Task DisplaySelectedPlanAsync()
+    public async Task DisplaySelectedPlanAsync()
     {
         if (Map?.MapJSModule is null) return;
 

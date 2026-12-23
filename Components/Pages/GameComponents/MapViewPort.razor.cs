@@ -100,6 +100,8 @@ public partial class MapViewPort : IDisposable
 
                 if (viewedPlan is not null)
                     await ApplyPlanProjectionAsync(viewedPlan.StartDate, entry.LayerId, currentPlan: viewedPlan);
+                else if (GameUIStateService.ViewingTimeMonth is int viewingMonth)
+                    await ApplyViewingTimeProjectionAsync(viewingMonth, entry.LayerId);
                 else
                     await ApplyDefaultWorldProjectionAsync(entry.LayerId);
             }
@@ -124,6 +126,34 @@ public partial class MapViewPort : IDisposable
     {
         if (MapJSModule is null) return;
 
+        var entry = GameSessionService.LayerEntries.FirstOrDefault(e => e.LayerId == layerId);
+
+        if (entry?.IsRaster == true)
+        {
+            // While a past "viewing time" is active (mutually exclusive with plan selection — see
+            // GameTimeView.OnStateChanged), always re-fetch/re-add so a newly-shown raster reflects
+            // the selected month rather than "now". Otherwise fall back to the normal
+            // "materialize once per session" shortcut used by every other layer.
+            var viewingMonth = GameUIStateService.SelectedPlanId is not > 0
+                ? GameUIStateService.ViewingTimeMonth
+                : null;
+
+            if (viewingMonth is not null)
+            {
+                await ApplyRasterForViewingTimeAsync(layerId, viewingMonth, visible);
+                return;
+            }
+
+            if (_materializedLayerIds.Contains(layerId))
+            {
+                await MapJSModule.InvokeVoidAsync("setLayerVisible", layerId, visible);
+                return;
+            }
+
+            await ApplyRasterForViewingTimeAsync(layerId, null, visible);
+            return;
+        }
+
         if (_materializedLayerIds.Contains(layerId))
         {
             // Already parsed/added once this session — just toggle visibility instead of
@@ -134,26 +164,6 @@ public partial class MapViewPort : IDisposable
 
         var snapshot = GameSessionService.MapLayerSnapshots.FirstOrDefault(s => s.LayerId == layerId);
         if (snapshot is null) return;
-
-        var entry = GameSessionService.LayerEntries.FirstOrDefault(e => e.LayerId == layerId);
-        if (entry?.IsRaster == true)
-        {
-            if (snapshot.RasterImageData is not null && snapshot.RasterProjBounds is not null)
-            {
-                await MapJSModule.InvokeVoidAsync(
-                    "addRasterLayer",
-                    snapshot.LayerId,
-                    snapshot.RasterImageData,
-                    snapshot.RasterProjBounds,
-                    0.9,
-                    visible,
-                    snapshot.RasterColorMap.Count > 0 ? snapshot.RasterColorMap : null,
-                    snapshot.RasterMinCutoffNorm,
-                    snapshot.RasterInterpolate);
-                _materializedLayerIds.Add(layerId);
-            }
-            return;
-        }
 
         // Always materialize vector layers, even when the base dataset has zero features (e.g. an
         // "Energy Cables" layer that only ever contains plan-added geometry) — the (empty) OpenLayers
@@ -200,6 +210,72 @@ public partial class MapViewPort : IDisposable
     {
         var projection = GameSessionService.GetImplementedPlansProjection();
         await SendProjectionToMapAsync(projection, singleLayerId);
+    }
+
+    /// <summary>
+    /// Computes and sends the "viewing time" world-state projection — every plan actually
+    /// implemented by <paramref name="viewingMonth"/> — to the map. Used when the player has
+    /// rewound the default view (no plan selected) to a past month via GameTimeView's clock
+    /// picker. Pass <paramref name="singleLayerId"/> to restrict processing to one layer — used
+    /// when the user activates a layer from the panel while a viewing time is active.
+    /// </summary>
+    public async Task ApplyViewingTimeProjectionAsync(int viewingMonth, string? singleLayerId = null)
+    {
+        var projection = GameSessionService.GetViewingTimeProjection(viewingMonth);
+        await SendProjectionToMapAsync(projection, singleLayerId);
+    }
+
+    /// <summary>
+    /// Swaps a raster layer's displayed image: the "now" snapshot already cached on
+    /// MapLayerSnapshots when <paramref name="viewingTimeMonth"/> is null, or a historical fetch
+    /// for that month otherwise. Reuses the already-idempotent "addRasterLayer" JS call (it
+    /// removes then re-adds), so this is safe to call whether or not the layer was materialized
+    /// before. If the historical fetch returns nothing, whatever is already shown is left alone.
+    /// </summary>
+    private async Task ApplyRasterForViewingTimeAsync(string layerId, int? viewingTimeMonth, bool visible)
+    {
+        if (MapJSModule is null) return;
+
+        var snapshot = GameSessionService.MapLayerSnapshots.FirstOrDefault(s => s.LayerId == layerId);
+        if (snapshot is null) return;
+
+        string? imageData = snapshot.RasterImageData;
+        double[][]? bounds = snapshot.RasterProjBounds;
+
+        if (viewingTimeMonth is int month)
+        {
+            var historical = await GameSessionService.GetRasterAtMonthAsync(layerId, month);
+            if (historical is null) return;
+            (imageData, bounds) = historical.Value;
+        }
+
+        if (imageData is null || bounds is null) return;
+
+        await MapJSModule.InvokeVoidAsync(
+            "addRasterLayer",
+            layerId,
+            imageData,
+            bounds,
+            0.9,
+            visible,
+            snapshot.RasterColorMap.Count > 0 ? snapshot.RasterColorMap : null,
+            snapshot.RasterMinCutoffNorm,
+            snapshot.RasterInterpolate);
+        _materializedLayerIds.Add(layerId);
+    }
+
+    /// <summary>
+    /// Re-applies the correct raster image (historical or "now") to every currently-visible raster
+    /// layer when the viewing time changes. Only visible layers are touched — a typical session
+    /// only ever has one or two raster layers active at once, so there's no need to pre-fetch
+    /// hidden ones.
+    /// </summary>
+    public async Task RefreshVisibleRastersForViewingTimeAsync(int? viewingTimeMonth)
+    {
+        foreach (var entry in GameSessionService.LayerEntries.Where(e => e.IsRaster && e.Visible))
+            await ApplyRasterForViewingTimeAsync(entry.LayerId, viewingTimeMonth, visible: true);
+
+        await SyncZIndicesAsync();
     }
 
     /// <summary>

@@ -32,7 +32,7 @@
 </div>
 
 <div class="map-right-panels">
-    <GameTimeView @ref="GameTimeViewer" MapJSModule="Map?.MapJSModule"/>
+    <GameTimeView @ref="GameTimeViewer" MapJSModule="Map?.MapJSModule" Map="Map" PlanDetailsPanel="PlanDetailsPanel"/>
     <div class="map-plan-panels">
         @* Plan detail panel — shown when a plan is selected or in edit mode for new plan *@
         @if (Map is not null && (GameUIStateService.SelectedPlanId.HasValue || GameUIStateService.EditMode))

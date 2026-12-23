@@ -1,11 +1,16 @@
+@using System.Globalization
 @using MSPChallenge_Client_Browser.Utils
 @using MSPChallenge_Client_Browser.Components.Icons
 @inherits GameComponentBase
 <div class="panel game-bar flex-shrink-0">
     <div class="game-bar-row d-flex align-items-center">
-        <div class="game-bar-clock flex-shrink-0 d-flex align-items-center">
+        <button type="button"
+                class="game-bar-clock flex-shrink-0 d-flex align-items-center @(GameUIStateService.ViewingTimePickerOpen ? "game-bar-clock--active" : "")"
+                title="@(GameSessionService.GameCurrentMonth > 0 ? "View a past month" : "No past months yet")"
+                disabled="@(GameSessionService.GameCurrentMonth <= 0)"
+                @onclick="ToggleViewingTimePickerAsync">
             <ClockIcon Width="28" Height="28"/>
-        </div>
+        </button>
         <div class="game-bar-body flex-grow-1 d-flex flex-column">
             <div class="game-bar-date text-center">@GameSessionService.MonthToDate(GameSessionService.GameCurrentMonth)</div>
             <div class="game-bar-timeline d-flex align-items-center">
@@ -13,10 +18,10 @@
                 <div class="game-bar-track position-relative">
                     <div class="game-bar-fill" style="width:@(BarProgress.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))%"></div>
                     <div class="game-bar-needle position-absolute" style="left:@(BarProgress.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))%"></div>
-                    @if (GameSessionService.SelectedPlan is not null)
+                    @if (SecondaryMarkerMonth is not null)
                     {
                         <div class="game-bar-plan-needle position-absolute" style="left:@(BarNeedle())%"
-                            title="Plan time: @GameSessionService.MonthToDate(GameSessionService.SelectedPlan.StartDate)"></div>
+                            title="@SecondaryMarkerTitle"></div>
                     }
                 </div>
                 <span class="game-bar-year flex-shrink-0">@GameSessionService.GameEndYear</span>
@@ -37,6 +42,24 @@
             </div>
         }
     </div>
+    @if (GameUIStateService.ViewingTimePickerOpen)
+    {
+        <div class="game-bar-viewing-time d-flex align-items-center justify-content-center gap-2">
+            <span class="text-nowrap">Viewing time:</span>
+            <select class="form-select form-select-sm" @bind="_viewingMonthOfYear" @bind:after="OnViewingTimeChangedAsync">
+                @for (int m = 1; m <= 12; m++)
+                {
+                    <option value="@m" disabled="@ViewingTimeMonthDisabled(m)">@CultureInfo.CurrentCulture.DateTimeFormat.GetMonthName(m)</option>
+                }
+            </select>
+            <select class="form-select form-select-sm" @bind="_viewingYear" @bind:after="OnViewingTimeChangedAsync">
+                @for (int y = GameSessionService.GameStartYear; y <= ViewingTimeCurrentDate.Year; y++)
+                {
+                    <option value="@y">@y</option>
+                }
+            </select>
+        </div>
+    }
     @if (GameSessionService.SelectedPlan is not null)
     {
         <div class="game-bar-plan-view d-flex flex-column align-items-center">
