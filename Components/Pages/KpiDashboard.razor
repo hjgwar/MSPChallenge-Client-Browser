@@ -1,6 +1,7 @@
 @page "/game/kpi-dashboard/{Category?}"
 @rendermode @(new InteractiveServerRenderMode(prerender: false))
 @using MSPChallenge_Client_Browser.Components.Pages.KpiDashboardComponents
+@using MSPChallenge_Client_Browser.Components.Shared
 @using MSPChallenge_Client_Browser.Models
 @using MSPChallenge_Client_Browser.Components.Icons
 @inject NavigationManager NavigationManager
@@ -37,15 +38,7 @@ else
             @if (HasCountrySelector)
             {
                 <div class="kpi-country-selector d-flex align-items-baseline gap-2">
-                    <label for="kpi-country-select">Country:</label>
-                    <select id="kpi-country-select" class="form-select form-select-sm w-25" value="@SelectedCountryIdString" @onchange="OnCountryChanged">
-                        <option value="own">@OwnCountryName (you)</option>
-                        <option value="all">All countries</option>
-                        @foreach (var country in GameState.Countries.Where(c => c.Id != OwnCountryId))
-                        {
-                            <option value="@country.Id">@country.Name</option>
-                        }
-                    </select>
+                    <CountrySelector Id="kpi-country-select" @bind-SelectedCountryId="ActiveSelectedCountryId" />
                 </div>
             }
 

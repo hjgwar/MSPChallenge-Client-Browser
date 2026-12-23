@@ -112,4 +112,6 @@
    --slider-selection:     var(--accent-primary-light);
    --slider-handle:        var(--bs-primary);
    --slider-handle-edge:   var(--ui-text);
+
+   --bb-confirm-dialog-z-index: 10000;
 }

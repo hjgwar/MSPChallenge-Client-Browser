@@ -1,0 +1,142 @@
+@inherits GameComponentBase
+@using System.Globalization
+@using MSPChallenge_Client_Browser.Components.Icons
+@using MSPChallenge_Client_Browser.Components.Shared
+@using MSPChallenge_Client_Browser.Models
+<ConfirmDialog @ref="_deleteDialog" />
+<div class="panel-center-overlay position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center">
+    <div class="panel objectives-panel" @onclick:stopPropagation="true">
+        <div class="panel-title">
+            Objectives
+            <button class="panel-close-btn" title="Close" @onclick="OnCloseThisPanel">
+                <CancelIcon Width="18" Height="18"/>
+            </button>
+        </div>
+        <div class="panel-content">
+            <div class="d-flex align-items-baseline gap-2 mb-2">
+                <CountrySelector Id="objectives-country-select" @bind-SelectedCountryId="GameUIStateService.SelectedObjectivesCountryId" />
+                <button class="btn btn-outline-secondary py-1 px-2 d-flex align-items-center justify-content-center gap-2 ms-auto"
+                        type="button" @onclick="OpenCreateForm">
+                    <AddNewIcon Width="14" Height="14" />
+                    <span>Create objective</span>
+                </button>
+            </div>
+            <div class="row g-2">
+                <div class="col-5 d-flex flex-column px-2">
+                    <div class="objectives-list d-flex flex-column gap-1 overflow-y-auto pe-auto">
+                        @if (!FilteredObjectives.Any())
+                        {
+                            <div class="d-flex align-items-center gap-2 text-light text-opacity-75 lh-sm">
+                                <span>No objectives</span>
+                            </div>
+                        }
+                        @foreach (var objective in FilteredObjectives)
+                        {
+                            <button type="button"
+                                    class="btn btn-outline-light d-flex align-items-center gap-2 w-100 text-start py-1 px-2 lh-sm @(IsSelected(objective) ? "active" : "")"
+                                    @onclick="@(() => SelectObjective(objective.ObjectiveId))">
+                                <span class="user-dot flex-shrink-0" style="background:@GameSessionService.GetPlanCountryColor(objective.CountryId);"></span>
+                                <span class="text-truncate flex-grow-1">@objective.Title</span>
+                                <span class="text-nowrap flex-shrink-0 small">@GameSessionService.MonthToDate(objective.Deadline)</span>
+                                @if (objective.Complete)
+                                {
+                                    <CheckIcon Width="14" Height="14" />
+                                }
+                            </button>
+                        }
+                    </div>
+                </div>
+                <div class="col-7 objectives-detail px-2 border-start">
+                    @if (_creating)
+                    {
+                        <div class="d-flex flex-column gap-2">
+                            @if (CanCreateForOtherCountries)
+                            {
+                                <div>
+                                    <label for="objective-country-select" class="form-label">Country</label>
+                                    <select id="objective-country-select" class="form-select form-select-sm" @bind="_createCountryId" disabled="@_createSaving">
+                                        @foreach (var country in GameSessionService.Countries)
+                                        {
+                                            <option value="@country.Id">@country.Name</option>
+                                        }
+                                    </select>
+                                </div>
+                            }
+                            <input class="form-control form-control-sm" type="text" placeholder="Title" @bind="_createTitle" disabled="@_createSaving" />
+                            <textarea class="form-control form-control-sm" placeholder="Description (optional)" rows="3" @bind="_createDescription" disabled="@_createSaving"></textarea>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="text-nowrap">Deadline:</span>
+                                <select class="form-select form-select-sm" @bind="_createDeadlineMonth" disabled="@_createSaving">
+                                    @for (int m = 1; m <= 12; m++)
+                                    {
+                                        <option value="@m">@CultureInfo.CurrentCulture.DateTimeFormat.GetMonthName(m)</option>
+                                    }
+                                </select>
+                                <select class="form-select form-select-sm" @bind="_createDeadlineYear" disabled="@_createSaving">
+                                    @for (int y = GameSessionService.GameStartYear; y <= CreateDeadlineLatestYear; y++)
+                                    {
+                                        <option value="@y">@y</option>
+                                    }
+                                </select>
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(_createError))
+                            {
+                                <div class="text-danger">@_createError</div>
+                            }
+                            <div class="d-flex gap-2 mt-2">
+                                <button class="btn btn-secondary w-50" type="button" disabled="@_createSaving" @onclick="CancelCreate">
+                                    Cancel
+                                </button>
+                                <button class="btn btn-primary w-50" type="button" disabled="@(_createSaving || string.IsNullOrWhiteSpace(_createTitle))" @onclick="CreateObjectiveAsync">
+                                    @if (_createSaving) { <span>Creating&#8230;</span> } else { <span>Create</span> }
+                                </button>
+                            </div>
+                        </div>
+                    }
+                    else if (SelectedObjective is { } objective)
+                    {
+                        <div class="d-flex flex-column gap-2">
+                            <h6 class="mb-0">@objective.Title</h6>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="user-dot flex-shrink-0" style="background:@GameSessionService.GetPlanCountryColor(objective.CountryId);"></span>
+                                <span class="text-light text-opacity-75">@CountryName(objective.CountryId)</span>
+                            </div>
+                            <div class="text-light text-opacity-75">Deadline: @GameSessionService.MonthToDate(objective.Deadline)</div>
+                            @if (!string.IsNullOrWhiteSpace(objective.Description))
+                            {
+                                <p class="mb-0">@objective.Description</p>
+                            }
+                            <div class="d-flex align-items-center gap-2">
+                                <span>Status:</span>
+                                <span class="@(objective.Complete ? "text-success" : "text-light text-opacity-75")">
+                                    @(objective.Complete ? "Completed" : "Incomplete")
+                                </span>
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(_actionError))
+                            {
+                                <div class="text-danger">@_actionError</div>
+                            }
+                            @if (CanManage(objective.CountryId))
+                            {
+                                <div class="d-flex gap-2 mt-2">
+                                    <button class="btn btn-outline-secondary d-flex align-items-center gap-2" type="button" disabled="@_actionSaving" @onclick="@(() => ToggleCompleteAsync(objective))">
+                                        <CheckIcon Width="14" Height="14" />
+                                        <span>@(objective.Complete ? "Mark incomplete" : "Mark complete")</span>
+                                    </button>
+                                    <button class="btn btn-outline-danger d-flex align-items-center gap-2" type="button" disabled="@_actionSaving" @onclick="@(() => DeleteObjectiveAsync(objective))">
+                                        <TrashcanIcon Width="14" Height="14" />
+                                        <span>Delete</span>
+                                    </button>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="text-light text-opacity-75">Select an objective to view its details.</div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

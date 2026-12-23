@@ -1,0 +1,8 @@
+.objectives-panel {
+    width: 820px;
+    max-width: min(820px, calc(100vw - 4rem));
+}
+
+.objectives-list {
+    max-height: 50vh;
+}

@@ -1,0 +1,16 @@
+@using MSPChallenge_Client_Browser.Services
+@inject GameSessionService GameSessionService
+@inject UserSessionService UserSessionService
+
+<label for="@Id">@Label:</label>
+<select id="@Id" class="form-select form-select-sm w-25" value="@SelectedCountryIdString" @onchange="OnChanged">
+    <option value="own">@OwnCountryName (you)</option>
+    @if (ShowAllOption)
+    {
+        <option value="all">All countries</option>
+    }
+    @foreach (var country in GameSessionService.Countries.Where(c => c.Id != OwnCountryId))
+    {
+        <option value="@country.Id">@country.Name</option>
+    }
+</select>

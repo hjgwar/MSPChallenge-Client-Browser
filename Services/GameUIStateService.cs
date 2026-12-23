@@ -39,6 +39,7 @@ public sealed class GameUIStateService
     public bool CreatePlanOpen       { get; set; } = false;
     public bool TimeManagerOpen      { get; set; } = false;
     public bool OptionsPanelOpen     { get; set; } = false;
+    public bool ObjectivesPanelOpen  { get; set; } = false;
 
     // ── Plan selection and editing ─────────────────────────────────────────────
     public int?         SelectedPlanId { get; set; } = null;
@@ -92,6 +93,12 @@ public sealed class GameUIStateService
     public int? SelectedEnergyCountryId     { get; set; }
     public int? SelectedOtherCountryId      { get; set; }
     public int? SelectedFavouritesCountryId { get; set; }
+
+    /// <summary>
+    /// ObjectivesPanel's own country filter, same null (own country) / 0 (all) / id convention
+    /// as the KPI dashboard's per-tab selectors above.
+    /// </summary>
+    public int? SelectedObjectivesCountryId { get; set; }
 
     /// <summary>
     /// Populates <paramref name="widgets"/> with one instance per catalog category, laid out in a simple
@@ -198,6 +205,12 @@ public sealed class GameUIStateService
         NotifyChanged();
     }
 
+    public void ToggleObjectivesPanel()
+    {
+        ObjectivesPanelOpen = !ObjectivesPanelOpen;
+        NotifyChanged();
+    }
+
     /// <summary>
     /// Toggles the Create Plan panel. When opening while a plan is locked for editing,
     /// releases the edit lock via the API (fire-and-forget) and resets edit state.
@@ -235,6 +248,7 @@ public sealed class GameUIStateService
         PlansPanelOpen       = false;
         CreatePlanOpen       = false;
         TimeManagerOpen      = false;
+        ObjectivesPanelOpen  = false;
         SelectedPlanId       = null;
         PlanViewMode         = PlanViewMode.AfterChanges;
         EditMode             = false;
@@ -253,5 +267,6 @@ public sealed class GameUIStateService
         SelectedEnergyCountryId     = null;
         SelectedOtherCountryId      = null;
         SelectedFavouritesCountryId = null;
+        SelectedObjectivesCountryId = null;
     }
 }
