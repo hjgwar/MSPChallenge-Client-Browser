@@ -510,6 +510,7 @@ public sealed partial class GameSessionService : IAsyncDisposable
         _planMessagesByPlanId.Clear();
         _nextPlanMessageSequence = 1;
         _objectives.Clear();
+        _rasterAtMonthCache.Clear();
         ResetEnergyState();
         ResetLayerMetricsState();
 
@@ -556,7 +557,11 @@ public sealed partial class GameSessionService : IAsyncDisposable
     private readonly Dictionary<string, List<ParsedLayerGeometry>> _parsedLayerGeometryCache   = [];
     private readonly Dictionary<string, List<ParsedLayerGeometry>> _projectedGeometryCache     = [];
     private readonly Dictionary<int, PlanProjection> _finalizedPlanProjectionCache = [];
+    private readonly Dictionary<int, PlanProjection> _viewingTimeProjectionCache   = [];
     private PlanProjection? _implementedPlansProjectionCache;
+
+    // ── Historical raster cache (GameTimeView's "viewing time" picker) ─────────
+    private readonly Dictionary<(string LayerId, int Month), (string ImageData, double[][] ProjBounds)> _rasterAtMonthCache = [];
 
     /// <summary>
     /// Increments every time the geometry/plan-projection caches are invalidated (see
@@ -763,12 +768,78 @@ public sealed partial class GameSessionService : IAsyncDisposable
         return projection;
     }
 
+    /// <summary>
+    /// Returns the aggregated hide/add projection representing world state as it actually was at
+    /// <paramref name="viewingMonth"/> — i.e. only plans that have truly already been implemented
+    /// (not merely "finalised" like <see cref="GetFinalizedPlansProjection"/>, which also counts
+    /// in-progress CONSULTATION/APPROVAL/APPROVED plans) by that point. Used by GameTimeView's
+    /// "viewing time" picker to rewind the default map view to a past month.
+    /// Cached per month; invalidated whenever plan data changes (see <see cref="ClearGeometryCaches"/>).
+    /// </summary>
+    public PlanProjection GetViewingTimeProjection(int viewingMonth)
+    {
+        if (_viewingTimeProjectionCache.TryGetValue(viewingMonth, out var cached))
+            return cached;
+
+        var relevantPlans = _plans
+            .Where(p => p.State == PlanState.IMPLEMENTED && p.StartDate <= viewingMonth)
+            .OrderBy(p => p.StartDate).ThenBy(p => p.PlanId);
+
+        var projection = BuildPlanProjection(relevantPlans);
+        _viewingTimeProjectionCache[viewingMonth] = projection;
+        return projection;
+    }
+
+    /// <summary>
+    /// Fetches (and caches) a raster layer's rendered image as it was in <paramref name="month"/>,
+    /// for GameTimeView's "viewing time" picker. Only <c>image_data</c>/<c>displayed_bounds</c> are
+    /// re-fetched — the colour map/cutoff/interpolation settings on <see cref="MapLayerSnapshots"/>
+    /// come from the layer's static config and don't vary by month, so they're reused as-is.
+    /// Returns null if the layer isn't a known raster layer or the server returned no image.
+    /// </summary>
+    public async Task<(string ImageData, double[][] ProjBounds)?> GetRasterAtMonthAsync(string layerId, int month)
+    {
+        var cacheKey = (layerId, month);
+        if (_rasterAtMonthCache.TryGetValue(cacheKey, out var cached))
+            return cached;
+
+        var layerName = LayerEntries.FirstOrDefault(e => e.LayerId == layerId)?.LayerName;
+        if (string.IsNullOrEmpty(layerName))
+            return null;
+
+        var rasterRoot = await _apiClient.PostFormAsync("Layer/GetRaster",
+            new[]
+            {
+                new KeyValuePair<string, string>("layer_name", layerName),
+                new KeyValuePair<string, string>("month", month.ToString()),
+            });
+        var rasterPayload = ConversionUtils.GetPayload(rasterRoot);
+
+        if (!rasterPayload.TryGetProperty("image_data", out var imgData) ||
+            imgData.GetString() is not string b64 ||
+            !rasterPayload.TryGetProperty("displayed_bounds", out var bb) ||
+            bb.ValueKind != JsonValueKind.Array ||
+            bb.GetArrayLength() != 2)
+            return null;
+
+        double[][] bounds =
+        [
+            [ bb[0][0].GetDouble(), bb[0][1].GetDouble() ],
+            [ bb[1][0].GetDouble(), bb[1][1].GetDouble() ]
+        ];
+
+        var result = (b64, bounds);
+        _rasterAtMonthCache[cacheKey] = result;
+        return result;
+    }
+
     /// <summary>Clears geometry caches. Call when layer data is updated to force re-parsing.</summary>
     public void ClearGeometryCaches()
     {
         _parsedLayerGeometryCache.Clear();
         _projectedGeometryCache.Clear();
         _finalizedPlanProjectionCache.Clear();
+        _viewingTimeProjectionCache.Clear();
         _implementedPlansProjectionCache = null;
         GeometryCacheVersion++;
     }

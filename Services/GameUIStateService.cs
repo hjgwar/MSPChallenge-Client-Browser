@@ -46,6 +46,13 @@ public sealed class GameUIStateService
     public PlanViewMode PlanViewMode   { get; set; } = PlanViewMode.AfterChanges;
     public bool         EditMode       { get; set; } = false;
 
+    // ── Viewing time (GameTimeView's clock picker — rewinds the default map view to a past
+    // month). Mutually exclusive with plan selection: selecting a plan closes the picker and
+    // resets this to null (see GameTimeView.OnStateChanged). Null means "now" (live view); the
+    // picker itself represents "now" only by being closed, never by a dropdown value.
+    public int? ViewingTimeMonth      { get; set; } = null;
+    public bool ViewingTimePickerOpen { get; set; } = false;
+
     /// <summary>Toggle edit mode on/off and notify.</summary>
     public void ToggleEditMode()
     {
@@ -252,6 +259,8 @@ public sealed class GameUIStateService
         SelectedPlanId       = null;
         PlanViewMode         = PlanViewMode.AfterChanges;
         EditMode             = false;
+        ViewingTimeMonth       = null;
+        ViewingTimePickerOpen  = false;
         PendingNewPlanName        = string.Empty;
         PendingNewPlanDescription = string.Empty;
         PendingNewPlanStartYear   = 0;
