@@ -16,6 +16,12 @@ public partial class CountrySelector : ComponentBase
     /// <summary>Whether to offer an "All countries" option (hidden where only own/other makes sense).</summary>
     [Parameter] public bool ShowAllOption { get; set; } = true;
 
+    /// <summary>Whether to offer the viewer's own team.</summary>
+    [Parameter] public bool ShowOwnOption { get; set; } = true;
+
+    /// <summary>CSS classes added to the &lt;select&gt;, e.g. to set its width.</summary>
+    [Parameter] public string SelectClass { get; set; } = "w-25";
+
     [Parameter] public string Label { get; set; } = "Country";
 
     /// <summary>HTML id shared by the &lt;label for&gt;/&lt;select id&gt; pair. Override if rendered more than once per page.</summary>

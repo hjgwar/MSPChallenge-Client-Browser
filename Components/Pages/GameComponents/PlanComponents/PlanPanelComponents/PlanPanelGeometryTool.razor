@@ -1,4 +1,5 @@
 @using MSPChallenge_Client_Browser.Components.Icons
+@using MSPChallenge_Client_Browser.Components.Shared
 @{
     var _geoToolLayer = Parent != null ? Parent.GameSessionService.LayerEntries.FirstOrDefault(e => e.LayerId == LayerId) : null;
     var _isMultiType  = _geoToolLayer?.IsMultiType ?? false;
@@ -40,6 +41,18 @@
                     </label>
                 }
             }
+        </div>
+    }
+    @if (Parent?.CanPickCountry == true)
+    {
+        var _ownerId = Parent.GeometryToolShownCountry;
+        var _ownerColour = Parent.GameSessionService.Countries.FirstOrDefault(c => c.Id == _ownerId)?.Color ?? "#ff69b4";
+        <div class="d-flex align-items-center gap-2 p-2 border-bottom border-light border-opacity-10">
+            <span class="geometry-type-dot rounded-circle flex-shrink-0" style="background:@_ownerColour"></span>
+            <CountrySelector Id="geometry-country-select" SelectClass="flex-grow-1"
+                             ShowAllOption="false" ShowOwnOption="@Parent.CanOwnGeometry"
+                             SelectedCountryId="@Parent.ToSelectorValue(_ownerId)"
+                             SelectedCountryIdChanged="@SetGeometryCountryAsync" />
         </div>
     }
     <div class="row row-cols-3 g-1 p-2">

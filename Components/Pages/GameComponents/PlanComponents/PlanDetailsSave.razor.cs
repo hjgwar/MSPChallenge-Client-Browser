@@ -21,6 +21,7 @@ public partial class PlanDetailsSave : GameComponentBase, IDisposable
     [Parameter] public int EditStartMonth { get; set; }
     [Parameter] public HashSet<string> EditPlanLayerIds { get; set; } = [];
     [Parameter] public HashSet<string> EditPolicyTypes { get; set; } = [];
+    [Parameter] public FishingEffortDraft FishingDraft { get; set; } = new();
     [Parameter] public EventCallback<string?> OnSaveError { get; set; }
     [Parameter] public EventCallback<bool> OnSavingChanged { get; set; }
 
@@ -32,6 +33,8 @@ public partial class PlanDetailsSave : GameComponentBase, IDisposable
     // ── Save state ────────────────────────────────────────────────────────────
     private TaskCompletionSource<bool>? _editWsConfirmationTcs;
     private string? _pendingBatchGuid;
+    /// <summary>Completes with the server's error message, or null when the batch succeeded.</summary>
+    private TaskCompletionSource<string?>? _batchResultTcs;
     private int     _pendingCreatePlanCallId;
     private int     _pendingSelectPlanId;
 
@@ -64,7 +67,16 @@ public partial class PlanDetailsSave : GameComponentBase, IDisposable
                     batchGuid = guidProp.GetString();
                 }
 
-                if (batchGuid == _pendingBatchGuid && msg.Payload.TryGetProperty("results", out var results))
+                if (batchGuid == _pendingBatchGuid && root.TryGetProperty("success", out var success) &&
+                    success.ValueKind == JsonValueKind.False)
+                {
+                    // Outside production the message is followed by a stack trace.
+                    var message = root.TryGetProperty("message", out var messageProp) ? messageProp.GetString() : null;
+                    _pendingBatchGuid = null;
+                    _batchResultTcs?.TrySetResult(message?.Split('\n')[0].Trim() ?? "Unknown reason");
+                }
+                else if (batchGuid == _pendingBatchGuid && msg.Payload.ValueKind == JsonValueKind.Object &&
+                         msg.Payload.TryGetProperty("results", out var results))
                 {
                     foreach (var result in results.EnumerateArray())
                     {
@@ -76,14 +88,14 @@ public partial class PlanDetailsSave : GameComponentBase, IDisposable
                             if (int.TryParse(planIdStr, out var newPlanId))
                             {
                                 _pendingSelectPlanId = newPlanId;
-                                _pendingBatchGuid = null;
-                                _pendingCreatePlanCallId = 0;
                                 if (HostEnvironment.IsDevelopment())
                                     Console.WriteLine($"[PlanDetailsSave] New plan ID from batch: {newPlanId}");
                                 break;
                             }
                         }
                     }
+                    _pendingBatchGuid = null;
+                    _batchResultTcs?.TrySetResult(null);
                 }
             }
             catch (Exception ex)
@@ -211,6 +223,71 @@ public partial class PlanDetailsSave : GameComponentBase, IDisposable
                 group = 5,
             });
 
+            // ── Fishing policy (group 5) ──────────────────────────────────
+            if (EditPolicyTypes.Contains("fishing"))
+            {
+                requests.Add(new
+                {
+                    call_id = callId++,
+                    endpoint = "api/Plan/SetGeneralPolicyData",
+                    endpoint_data = JsonSerializer.Serialize(new
+                    {
+                        plan_id = planIdVal,
+                        policy_data = JsonSerializer.Serialize(new { policy_type = "fishing" }),
+                    }),
+                    group = 5,
+                });
+
+                var fishingPlan = (plan ?? new Plan()) with { StartDate = startMonthOffset };
+                var fishingValues = GameSessionService.BuildFishingValues(fishingPlan, FishingDraft);
+                requests.Add(new
+                {
+                    call_id = callId++,
+                    endpoint = "api/Plan/Fishing",
+                    endpoint_data = JsonSerializer.Serialize(new
+                    {
+                        plan = planIdVal,
+                        fishing_values = fishingValues.Select(v => new
+                        {
+                            country_id = v.CountryId,
+                            gear_type = v.GearType,
+                            effort_weight = v.EffortWeight,
+                        }),
+                    }),
+                    group = 5,
+                });
+
+                var approvalCountries = GameSessionService.GetFishingApprovalCountries(
+                    plan?.Country ?? UserSessionService.User.Country.Id, fishingValues);
+                if (approvalCountries.Count > 0)
+                {
+                    requests.Add(new
+                    {
+                        call_id = callId++,
+                        endpoint = "api/Plan/AddApproval",
+                        endpoint_data = JsonSerializer.Serialize(new { id = planIdVal, countries = approvalCountries }),
+                        group = 5,
+                    });
+                }
+            }
+            else if (plan?.PolicyTypes.Contains("fishing") == true)
+            {
+                requests.Add(new
+                {
+                    call_id = callId++,
+                    endpoint = "api/Plan/DeleteGeneralPolicy",
+                    endpoint_data = JsonSerializer.Serialize(new { plan_id = planIdVal, policy_type = "fishing" }),
+                    group = 5,
+                });
+                requests.Add(new
+                {
+                    call_id = callId++,
+                    endpoint = "api/Plan/DeleteFishing",
+                    endpoint_data = JsonSerializer.Serialize(new { plan = planIdVal }),
+                    group = 5,
+                });
+            }
+
             // ── Layer changes ─────────────────────────────────────────────
             var originalLayerIds = plan?.Layers
                                         .Select(l => l.OriginalLayerId)
@@ -326,6 +403,7 @@ public partial class PlanDetailsSave : GameComponentBase, IDisposable
                     foreach (var g in worldState) worldStateMap[g.FeatureId] = g;
 
                     var overlayIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    var planCountry = plan?.Country ?? UserSessionService.User.Country.Id;
 
                     foreach (var item in overlayItems)
                     {
@@ -338,19 +416,26 @@ public partial class PlanDetailsSave : GameComponentBase, IDisposable
                             int? origTypeIndex = null;
 
                             // Always try to get original data from world state
+                            var originalCountry = item.OriginalCountry ?? 0;
                             if (worldStateMap.TryGetValue(item.WorldStateId, out var wsGeo))
                             {
                                 if (origCoords is null)
                                     origCoords = wsGeo.Coordinates.Select(c => new[] { c[0], c[1] }).ToArray();
                                 origTypeIndex = wsGeo.TypeIndex;
+                                if (originalCountry <= 0)
+                                    originalCountry = wsGeo.Country;
                             }
 
                             var coordsChanged = origCoords is null || GeometryUtils.CoordsChanged(item.Coords, origCoords);
                             var typeChanged = origTypeIndex.HasValue && item.TypeIndex != origTypeIndex.Value;
+                            var countryChanged = item.Country > 0 && item.Country != originalCountry;
 
-                            // Skip only if NEITHER coords NOR type changed
-                            if (!coordsChanged && !typeChanged)
+                            // Skip only if NEITHER coords, type NOR owner changed
+                            if (!coordsChanged && !typeChanged && !countryChanged)
                                 continue;
+
+                            // -1 means no owner
+                            var owner = item.Country > 0 ? item.Country : originalCountry > 0 ? originalCountry : -1;
 
                             object persistentVal = int.TryParse(item.WorldStateId, out var wsInt)
                                 ? (object)wsInt : item.WorldStateId;
@@ -362,7 +447,7 @@ public partial class PlanDetailsSave : GameComponentBase, IDisposable
                                 endpoint_data = JsonSerializer.Serialize(new
                                 {
                                     geometry = JsonSerializer.Serialize(item.Coords),
-                                    country = UserSessionService.User.Country.Id,
+                                    country = owner,
                                     layer = planLayerVal,
                                     plan = planIdVal,
                                     persistent = persistentVal,
@@ -384,18 +469,19 @@ public partial class PlanDetailsSave : GameComponentBase, IDisposable
                         }
                         else if (planOwnGeo.TryGetValue(item.FeatureId, out var planGeo))
                         {
-                            // Existing plan geometry — update if coordinates or type changed
+                            // Existing plan geometry — update if coordinates, type or owner changed
                             var origCoords = planGeo.Coordinates.Select(c => new[] { c[0], c[1] }).ToArray();
                             var coordsChanged = GeometryUtils.CoordsChanged(item.Coords, origCoords);
                             var typeChanged = item.TypeIndex != planGeo.TypeIndex;
+                            var countryChanged = item.Country > 0 && item.Country != planGeo.Country;
 
-                            if (!coordsChanged && !typeChanged) continue;
+                            if (!coordsChanged && !typeChanged && !countryChanged) continue;
 
                             object featureIdVal = int.TryParse(item.FeatureId, out var fidInt)
                                 ? (object)fidInt : item.FeatureId;
 
-                            // Update coordinates if changed
-                            if (coordsChanged)
+                            // Geometry/Update sets both coordinates and owner
+                            if (coordsChanged || countryChanged)
                             {
                                 requests.Add(new
                                 {
@@ -404,7 +490,8 @@ public partial class PlanDetailsSave : GameComponentBase, IDisposable
                                     endpoint_data = JsonSerializer.Serialize(new
                                     {
                                         id = featureIdVal,
-                                        country = UserSessionService.User.Country.Id,
+                                        country = item.Country > 0 ? item.Country
+                                            : planGeo.Country > 0 ? planGeo.Country : planCountry,
                                         geometry = JsonSerializer.Serialize(item.Coords),
                                     }),
                                     group = 5,
@@ -439,7 +526,7 @@ public partial class PlanDetailsSave : GameComponentBase, IDisposable
                                 endpoint_data = JsonSerializer.Serialize(new
                                 {
                                     geometry = JsonSerializer.Serialize(item.Coords),
-                                    country = UserSessionService.User.Country.Id,
+                                    country = item.Country > 0 ? item.Country : planCountry,
                                     layer = planLayerVal,
                                     plan = planIdVal,
                                 }),
@@ -538,12 +625,11 @@ public partial class PlanDetailsSave : GameComponentBase, IDisposable
                 Console.WriteLine($"[SavePlanAsync] Batch GUID: {batchGuid}");
             }
 
-            // Store batch info for new plan tracking
-            if (isNewPlan)
-            {
-                _pendingBatchGuid = batchGuid;
-                _pendingCreatePlanCallId = createPlanCallId;
-            }
+            // Registered before sending, as the result can arrive before the POST returns.
+            var batchResult = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _batchResultTcs = batchResult;
+            _pendingBatchGuid = batchGuid;
+            _pendingCreatePlanCallId = createPlanCallId;
 
             await ApiClient.PostFormAsync(
                 "Batch/ExecuteBatch",
@@ -558,7 +644,14 @@ public partial class PlanDetailsSave : GameComponentBase, IDisposable
             if (HostEnvironment.IsDevelopment())
                 Console.WriteLine("[SavePlanAsync] Batch POST completed, waiting for WS confirmation...");
 
-            // Batch accepted — wait for WS confirmation (up to 10 s)
+            // The POST only queues the batch; its outcome arrives over the WebSocket.
+            if (await Task.WhenAny(batchResult.Task, Task.Delay(10_000)) == batchResult.Task &&
+                await batchResult.Task is { } batchError)
+            {
+                throw new MspApiException($"The server rejected the changes: {batchError}");
+            }
+
+            // Batch executed — wait for the updated data (up to 10 s)
             var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             _editWsConfirmationTcs = tcs;
 

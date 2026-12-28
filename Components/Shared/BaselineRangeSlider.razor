@@ -1,0 +1,20 @@
+<div class="baseline-slider position-relative d-flex align-items-center flex-grow-1" style="@CssVars">
+    <div class="baseline-slider-fill" aria-hidden="true"></div>
+    @if (HasDelta)
+    {
+        <div class="baseline-slider-delta @(Value >= BaselineValue!.Value ? "baseline-slider-delta--up" : "baseline-slider-delta--down")" aria-hidden="true"></div>
+    }
+    @if (BaselineValue.HasValue)
+    {
+        <div class="baseline-slider-marker" title="@BaselineTooltip" aria-hidden="true"></div>
+    }
+    <input type="range"
+           class="form-range baseline-slider-input m-0 position-relative"
+           min="@FormatInvariant(Min)"
+           max="@FormatInvariant(Max)"
+           step="@FormatInvariant(Step)"
+           value="@FormatInvariant(ClampedValue)"
+           disabled="@Disabled"
+           aria-label="@AriaLabel"
+           @oninput="HandleInputAsync" />
+</div>

@@ -15,8 +15,11 @@ public sealed record Plan(
     int MessageCount = 0,
     IReadOnlyDictionary<int, int>? Votes = null,
     int LockedByUserId = 0,
-    IReadOnlyList<EnergyGridDefinition>? EnergyGrids = null)
+    IReadOnlyList<EnergyGridDefinition>? EnergyGrids = null,
+    IReadOnlyList<PlanFishingEffort>? FishingEfforts = null)
 {
+    /// <summary>The values this plan's "fishing" policy sets, if any.</summary>
+    public IReadOnlyList<PlanFishingEffort> FishingEfforts { get; init; } = FishingEfforts ?? [];
     public IReadOnlyList<string> PolicyNames { get; init; } = PolicyNames ?? [];
     public IReadOnlyList<string> PolicyTypes { get; init; } = PolicyTypes ?? [];
     public IReadOnlyList<PlanLayerData> Layers { get; init; } = Layers ?? [];
@@ -40,7 +43,9 @@ public sealed record PlanGeometryItem(
     string PersistentId = "",
     int    TypeIndex    = 0,
     /// <summary>Owning country of the geometry as sent by the server; 0 when absent.</summary>
-    int    Country      = 0);
+    int    Country      = 0,
+    /// <summary>Every type of a multi-type geometry; <see cref="TypeIndex"/> is used when absent.</summary>
+    IReadOnlyList<int>? TypeIndices = null);
 
 
 public sealed record PlanRestrictionIssue(
@@ -67,6 +72,9 @@ public sealed record PlanMessage(
 public enum PlanViewMode { AfterChanges, Original, ChangesOnly }
 
 public enum PlanState { DESIGN, CONSULTATION, APPROVAL, APPROVED, IMPLEMENTED, DELETED }
+
+/// <summary>The player on whose behalf a plan is changed.</summary>
+public sealed record PlanActor(int UserId, string UserName, int CountryId);
 
 public sealed record PlanApprovalRequirement(
     int                   CountryId,

@@ -1,0 +1,65 @@
+.baseline-slider {
+    min-height: calc(var(--slider-thumb-size) + 0.65rem);
+    padding-top: 0.45rem;
+}
+
+.baseline-slider-input {
+    z-index: 3;
+    background: transparent;
+}
+
+/* Filled portion from 0 to current thumb center (matches thumb travel range). */
+.baseline-slider-fill {
+    position: absolute;
+    left: calc(var(--slider-thumb-size) / 2);
+    top: calc(0.45rem + (var(--slider-thumb-size) - var(--slider-track-height)) / 2);
+    height: var(--slider-track-height);
+    width: calc((100% - var(--slider-thumb-size)) * var(--slider-pct, 0) / 100);
+    background-color: var(--slider-selection);
+    border-radius: 999px;
+    pointer-events: none;
+    z-index: 1;
+}
+
+/* Shaded span between baseline and current value so proposed changes stand out. */
+.baseline-slider-delta {
+    position: absolute;
+    top: calc(0.45rem + (var(--slider-thumb-size) - var(--slider-track-height)) / 2);
+    height: var(--slider-track-height);
+    left: calc(var(--slider-thumb-size) / 2 + (100% - var(--slider-thumb-size)) * var(--delta-start, 0) / 100);
+    width: calc((100% - var(--slider-thumb-size)) * (var(--delta-end, 0) - var(--delta-start, 0)) / 100);
+    pointer-events: none;
+    z-index: 2;
+}
+
+.baseline-slider-delta--up {
+    background-color: var(--slider-delta-up);
+}
+
+.baseline-slider-delta--down {
+    background-color: var(--slider-delta-down);
+}
+
+/* High-visibility baseline marker: vertical bar + downward triangle above the track. */
+.baseline-slider-marker {
+    position: absolute;
+    left: calc(var(--slider-thumb-size) / 2 + (100% - var(--slider-thumb-size)) * var(--baseline-pct, 0) / 100);
+    top: 0.35rem;
+    width: 2px;
+    height: calc(var(--slider-thumb-size) + 0.2rem);
+    background-color: var(--slider-baseline);
+    transform: translateX(-50%);
+    pointer-events: none;
+    z-index: 4;
+}
+
+.baseline-slider-marker::before {
+    content: '';
+    position: absolute;
+    top: -0.32rem;
+    left: 50%;
+    transform: translateX(-50%);
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+    border-top: 5px solid var(--slider-baseline);
+}

@@ -77,6 +77,66 @@ small, .small {
     cursor: default;
 }
 
+/* Bootstrap .form-range defaults adapted to dark-glass tokens (tokens.css) */
+.form-range {
+    height: var(--slider-thumb-size);
+}
+
+.form-range::-webkit-slider-runnable-track {
+    height: var(--slider-track-height);
+    background-color: var(--slider-track);
+    border-radius: 999px;
+}
+
+.form-range::-moz-range-track {
+    height: var(--slider-track-height);
+    background-color: var(--slider-track);
+    border-radius: 999px;
+}
+
+.form-range::-webkit-slider-thumb {
+    width: var(--slider-thumb-size);
+    height: var(--slider-thumb-size);
+    margin-top: calc((var(--slider-track-height) - var(--slider-thumb-size)) / 2);
+    background-color: var(--slider-handle);
+    border: 1px solid var(--slider-handle-edge);
+    box-shadow: none;
+}
+
+.form-range::-moz-range-thumb {
+    width: var(--slider-thumb-size);
+    height: var(--slider-thumb-size);
+    background-color: var(--slider-handle);
+    border: 1px solid var(--slider-handle-edge);
+    box-shadow: none;
+}
+
+.form-range::-webkit-slider-thumb:hover,
+.form-range::-webkit-slider-thumb:active {
+    background-color: var(--slider-selection);
+}
+
+.form-range::-moz-range-thumb:hover,
+.form-range::-moz-range-thumb:active {
+    background-color: var(--slider-selection);
+}
+
+.form-range:focus::-webkit-slider-thumb {
+    box-shadow: 0 0 0 0.15rem rgba(var(--bs-primary-rgb), 0.45);
+}
+
+.form-range:focus::-moz-range-thumb {
+    box-shadow: 0 0 0 0.15rem rgba(var(--bs-primary-rgb), 0.45);
+}
+
+.form-range:disabled::-webkit-slider-thumb {
+    background-color: var(--bs-secondary);
+}
+
+.form-range:disabled::-moz-range-thumb {
+    background-color: var(--bs-secondary);
+}
+
 .btn {
     --bs-btn-border-radius: var(--glass-radius);
 }
@@ -297,7 +357,7 @@ small, .small {
     overflow: visible;
     display: flex;
     flex-direction: column;
-    --right-panel-gap: 0.5rem;
+    --right-panel-gap: 1.0rem;
     --panel-connector-protrusion: 9px;
     gap: var(--right-panel-gap);
 }

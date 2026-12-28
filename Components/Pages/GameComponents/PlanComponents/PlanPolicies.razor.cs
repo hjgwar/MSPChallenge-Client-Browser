@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components;
 using MSPChallenge_Client_Browser.Models;
 
 namespace MSPChallenge_Client_Browser.Components.Pages.GameComponents.PlanComponents;
@@ -10,16 +10,39 @@ public partial class PlanPolicies : GameComponentBase
     [Parameter] public HashSet<string> EditPolicyTypes { get; set; } = [];
     [Parameter] public EventCallback<HashSet<string>> EditPolicyTypesChanged { get; set; }
     [Parameter] public EventCallback OnSubPanelOpening { get; set; }
+    /// <summary>Owned by PlanDetails so it can be saved; kept until leaving Edit Mode or switching plans.</summary>
+    [Parameter] public FishingEffortDraft FishingDraft { get; set; } = new();
+    [Parameter] public int EditStartDate { get; set; }
 
     private Plan _detailPlan => Plan ?? new Plan();
+
+    // While editing, the fishing baseline follows the start date being chosen.
+    private Plan _fishingPlan => GameUIStateService.EditMode
+        ? _detailPlan with { StartDate = EditStartDate }
+        : _detailPlan;
 
     private HashSet<string> _editPolicyTypes => EditPolicyTypes;
     private bool _policyPickerOpen = false;
 
-    /// <summary>Currently active policy's type, if its (not yet implemented) tool panel is open.
-    /// Mirrors PlanLayers' _geometryToolLayerId so a future PlanPanelPolicyTool component can
-    /// slot in using the same state/open/close pattern as the geometry tool.</summary>
+    /// <summary>Currently active policy's type, if its tool panel is open.</summary>
     private string? _policyToolPolicyType;
+
+    private int? _lastPlanId;
+    private bool _wasEditing;
+
+    protected override void OnParametersSet()
+    {
+        var currentPlanId = Plan?.PlanId;
+        var isEditing = GameUIStateService.EditMode;
+        if (currentPlanId != _lastPlanId || (_wasEditing && !isEditing))
+        {
+            FishingDraft.Clear();
+            _policyToolPolicyType = null;
+            _policyPickerOpen = false;
+        }
+        _lastPlanId = currentPlanId;
+        _wasEditing = isEditing;
+    }
 
     /// <summary>Closes this sub-panel. Called by PlanDetails when another panel is opened.</summary>
     public void CloseSubPanel()
@@ -58,7 +81,15 @@ public partial class PlanPolicies : GameComponentBase
     private async Task OnTogglePolicyType(string policyType)
     {
         if (!_editPolicyTypes.Remove(policyType))
+        {
             _editPolicyTypes.Add(policyType);
+        }
+        else if (policyType == "fishing")
+        {
+            FishingDraft.Discard();
+            if (_policyToolPolicyType == "fishing")
+                _policyToolPolicyType = null;
+        }
         
         if (EditPolicyTypesChanged.HasDelegate)
             await EditPolicyTypesChanged.InvokeAsync(_editPolicyTypes);

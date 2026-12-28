@@ -18,6 +18,10 @@
             bool isVotingState = approvalPlan?.State == PlanState.APPROVAL;
             int? myCountryId   = UserSessionService.User?.Country.Id;
             <table class="table table-sm align-middle mb-0">
+                @if (!isVotingState)
+                {
+                    <caption>Voting starts once the plan enters the approval state.</caption>
+                }
                 <thead>
                     <tr>
                         <th class="w-100 pt-0 pb-1"></th>
@@ -32,20 +36,21 @@
                     {
                         string dotCol     = GameSessionService.Countries.FirstOrDefault(c => c.Id == req.CountryId)?.Color ?? "#6c757d";
                         int currentVote = approvalPlan?.Votes?.TryGetValue(req.CountryId, out int v) == true ? v : -1;
-                        bool isMyRow    = isVotingState && req.CountryId == myCountryId;
+                        // Admins and Region Managers can vote on behalf of any country.
+                        bool canVote    = isVotingState && (req.CountryId == myCountryId || UserSessionService.IsAdmin);
                         <tr>
                             <td class="text-nowrap pe-2">@req.CountryName</td>
 
                             @* No column *@
                             <td class="text-center text-nowrap">
-                                @if (isMyRow)
+                                @if (canVote)
                                 {
                                     <button class="btn btn-outline-secondary plan-approval-vote-btn rounded-circle p-0 align-middle"
                                             style="@(currentVote == 0 ? $"--bs-btn-bg:{dotCol};--bs-btn-border-color:{dotCol};--bs-btn-hover-bg:{dotCol};--bs-btn-hover-border-color:{dotCol};" : null)"
                                             disabled="@_sendingVote"
                                             title="Disapprove"
                                             type="button"
-                                            @onclick="@(() => VoteOnPlanAsync(GameUIStateService.SelectedPlanId, currentVote == 0 ? -1 : 0))">
+                                            @onclick="@(() => VoteOnPlanAsync(GameUIStateService.SelectedPlanId, req.CountryId, currentVote == 0 ? -1 : 0))">
                                     </button>
                                 }
                                 else if (isVotingState && currentVote == 0)
@@ -64,14 +69,14 @@
 
                             @* Yes column *@
                             <td class="text-center text-nowrap">
-                                @if (isMyRow)
+                                @if (canVote)
                                 {
                                     <button class="btn btn-outline-secondary plan-approval-vote-btn rounded-circle p-0 align-middle"
                                             style="@(currentVote == 1 ? $"--bs-btn-bg:{dotCol};--bs-btn-border-color:{dotCol};--bs-btn-hover-bg:{dotCol};--bs-btn-hover-border-color:{dotCol};" : null)"
                                             disabled="@_sendingVote"
                                             title="Approve"
                                             type="button"
-                                            @onclick="@(() => VoteOnPlanAsync(GameUIStateService.SelectedPlanId, currentVote == 1 ? -1 : 1))">
+                                            @onclick="@(() => VoteOnPlanAsync(GameUIStateService.SelectedPlanId, req.CountryId, currentVote == 1 ? -1 : 1))">
                                     </button>
                                 }
                                 else if (isVotingState && currentVote == 1)

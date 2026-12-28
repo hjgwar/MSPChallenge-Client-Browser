@@ -23,13 +23,18 @@ public sealed partial class GameSessionService
         DependencyGroups = [];
         DependencyLinks = [];
         _restrictions.Clear();
+        FishingFleets = [];
+        FishingNationalFleets = false;
+        FishingAllCountryApproval = false;
 
         if (reportStatus is not null)
             await reportStatus("Loading game settings…");
 
-        // 1) Policy and simulation settings — includes the KPI category catalog (Ecology/Shipping/Other; Energy/CEL skipped).
+        // 1) Policy and simulation settings — includes the KPI category catalog and policy_settings.
         var policySimRoot = await apiClient.GetAsync("Game/PolicySimSettings");
-        ParseKpiCatalog(ConversionUtils.GetPayload(policySimRoot));
+        var policySimPayload = ConversionUtils.GetPayload(policySimRoot);
+        ParseKpiCatalog(policySimPayload);
+        ParsePolicySettings(policySimPayload);
 
         // 2) Global game config
         var configRoot = await apiClient.GetAsync("Game/Config");
@@ -63,70 +68,6 @@ public sealed partial class GameSessionService
                 : int.TryParse(eraTotalMonthsProp.GetString(), out var em) ? em : 0;
             if (parsedMonths > 0)
                 GameEraTotalMonths = parsedMonths;
-        }
-
-        // Parse policy_settings to know which policy types are enabled for this session
-        if (configPayload.TryGetProperty("policy_settings", out var policySettingsEl))
-        {
-            static string? PolicyDisplayName(string type) => type.ToLowerInvariant() switch
-            {
-                "fishing"  => "Fishing Effort",
-                "energy"   => "Energy Distribution",
-                "shipping" => "Shipping Safety Zones",
-                _          => null,
-            };
-
-            var policies = new List<PolicySetting>();
-            if (policySettingsEl.ValueKind == JsonValueKind.Object)
-            {
-                // Object format: { "fishing": { "enabled": true }, ... }
-                foreach (var kv in policySettingsEl.EnumerateObject())
-                {
-                    var enabled = true;
-                    if (kv.Value.TryGetProperty("enabled", out var enEl))
-                        enabled = enEl.ValueKind != JsonValueKind.False
-                                  && !(enEl.ValueKind == JsonValueKind.Number && enEl.GetInt32() == 0)
-                                  && !(enEl.ValueKind == JsonValueKind.String && enEl.GetString() is "0" or "false");
-                    var display = PolicyDisplayName(kv.Name) ?? kv.Name;
-                    policies.Add(new PolicySetting(kv.Name.ToLowerInvariant(), display, enabled));
-                }
-            }
-            else if (policySettingsEl.ValueKind == JsonValueKind.Array)
-            {
-                // Array format: [ { "type": "fishing", "enabled": true }, ... ]
-                foreach (var el in policySettingsEl.EnumerateArray())
-                {
-                    var ptype = ConversionUtils.GetStringProp(el, "type") ?? ConversionUtils.GetStringProp(el, "policy_type") ?? "";
-                    if (string.IsNullOrWhiteSpace(ptype)) continue;
-                    var enabled = true;
-                    if (el.TryGetProperty("enabled", out var enEl))
-                        enabled = enEl.ValueKind != JsonValueKind.False
-                                  && !(enEl.ValueKind == JsonValueKind.Number && enEl.GetInt32() == 0)
-                                  && !(enEl.ValueKind == JsonValueKind.String && enEl.GetString() is "0" or "false");
-                    var display = PolicyDisplayName(ptype) ?? ptype;
-                    policies.Add(new PolicySetting(ptype.ToLowerInvariant(), display, enabled));
-                }
-            }
-
-            // Fall back: if server doesn't expose policy_settings at all, seed from known types
-            if (policies.Count == 0)
-            {
-                policies.Add(new PolicySetting("fishing",  "Fishing Effort",        true));
-                policies.Add(new PolicySetting("energy",   "Energy Distribution",   true));
-                policies.Add(new PolicySetting("shipping", "Shipping Safety Zones", true));
-            }
-
-            AvailablePolicies = policies;
-        }
-        else
-        {
-            // No policy_settings key — default to all three known types enabled
-            AvailablePolicies = new List<PolicySetting>
-            {
-                new("fishing",  "Fishing Effort",        true),
-                new("energy",   "Energy Distribution",   true),
-                new("shipping", "Shipping Safety Zones", true),
-            };
         }
 
         if (configPayload.TryGetProperty("dependencies", out var depsEl) && depsEl.ValueKind == JsonValueKind.Object)
@@ -564,5 +505,127 @@ public sealed partial class GameSessionService
 
             _restrictions.Add(new RestrictionRule(message, type, startLayer, startType, endLayer, endType, sort));
         }
+    }
+
+    private void ParsePolicySettings(JsonElement policySimPayload)
+    {
+        static string? PolicyDisplayName(string type) => type.ToLowerInvariant() switch
+        {
+            "fishing"  => "Fishing Effort",
+            "energy"   => "Energy Distribution",
+            "shipping" => "Shipping Safety Zones",
+            _          => null,
+        };
+
+        static bool ParseBoolProp(JsonElement el, string propName, bool defaultValue)
+        {
+            if (!el.TryGetProperty(propName, out var prop)) return defaultValue;
+            return prop.ValueKind switch
+            {
+                JsonValueKind.True   => true,
+                JsonValueKind.False  => false,
+                JsonValueKind.Number => prop.GetInt32() != 0,
+                JsonValueKind.String => prop.GetString() is not ("0" or "false" or "False" or "FALSE"),
+                _                    => defaultValue
+            };
+        }
+
+        static int ParseIntProp(JsonElement el, string propName, int defaultValue)
+        {
+            if (!el.TryGetProperty(propName, out var prop)) return defaultValue;
+            if (prop.ValueKind == JsonValueKind.Number) return prop.GetInt32();
+            if (prop.ValueKind == JsonValueKind.String && int.TryParse(prop.GetString(), out var parsed))
+                return parsed;
+            return defaultValue;
+        }
+
+        var policies = new List<PolicySetting>();
+
+        if (policySimPayload.TryGetProperty("policy_settings", out var policySettingsEl))
+        {
+            IEnumerable<(string Type, JsonElement Element)> entries = policySettingsEl.ValueKind switch
+            {
+                JsonValueKind.Object => policySettingsEl.EnumerateObject()
+                    .Select(kv => (kv.Name.ToLowerInvariant(), kv.Value)),
+                JsonValueKind.Array => policySettingsEl.EnumerateArray()
+                    .Select(el => ((ConversionUtils.GetStringProp(el, "type")
+                                    ?? ConversionUtils.GetStringProp(el, "policy_type")
+                                    ?? "").ToLowerInvariant(), el))
+                    .Where(x => !string.IsNullOrWhiteSpace(x.Item1)),
+                _ => []
+            };
+
+            foreach (var (ptype, el) in entries)
+            {
+                if (el.ValueKind != JsonValueKind.Object) continue;
+
+                var enabled = ParseBoolProp(el, "enabled", true);
+                var allCountryApproval = ParseBoolProp(el, "all_country_approval", false);
+                var display = PolicyDisplayName(ptype) ?? ptype;
+                policies.Add(new PolicySetting(ptype, display, enabled, allCountryApproval));
+
+                if (ptype == "fishing")
+                {
+                    FishingAllCountryApproval = ParseBoolProp(el, "all_country_approval", true);
+                    ParseFishingFleetInfo(el, ParseIntProp);
+                }
+            }
+        }
+
+        if (policies.Count == 0)
+        {
+            policies.Add(new PolicySetting("fishing",  "Fishing Effort",        true));
+            policies.Add(new PolicySetting("energy",   "Energy Distribution",   true));
+            policies.Add(new PolicySetting("shipping", "Shipping Safety Zones", true));
+        }
+
+        AvailablePolicies = policies;
+    }
+
+    private void ParseFishingFleetInfo(
+        JsonElement fishingEl,
+        Func<JsonElement, string, int, int> parseIntProp)
+    {
+        if (!fishingEl.TryGetProperty("fleet_info", out var fleetInfoEl) ||
+            fleetInfoEl.ValueKind != JsonValueKind.Object)
+            return;
+
+        var gearNames = new List<string>();
+        if (fleetInfoEl.TryGetProperty("gear_types", out var gearTypesEl) &&
+            gearTypesEl.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var gt in gearTypesEl.EnumerateArray())
+                gearNames.Add(gt.ValueKind == JsonValueKind.String ? gt.GetString() ?? "" : gt.ToString());
+        }
+
+        if (!fleetInfoEl.TryGetProperty("fleets", out var fleetsEl) ||
+            fleetsEl.ValueKind != JsonValueKind.Array)
+            return;
+
+        var rawFleets = fleetsEl.EnumerateArray().Where(f => f.ValueKind == JsonValueKind.Object).ToList();
+        if (rawFleets.Count == 0) return;
+
+        // Matches Unity PolicyLogicFishing: national fleets have country_id >= 0 on the fleet object.
+        var isNationalFleets = parseIntProp(rawFleets[0], "country_id", -1) >= 0;
+        FishingNationalFleets = isNationalFleets;
+
+        var result = new List<FishingFleetInfo>();
+        foreach (var fleetEl in rawFleets)
+        {
+            var gearType = parseIntProp(fleetEl, "gear_type", -1);
+            var fleetCountryId = parseIntProp(fleetEl, "country_id", -1);
+            var gearName = gearType >= 0 && gearType < gearNames.Count
+                ? gearNames[gearType]
+                : $"Fleet {gearType}";
+
+            // Shared fleets are divided among all non-manager teams (Id >= 3).
+            IReadOnlyList<int> countryIds = isNationalFleets
+                ? [fleetCountryId]
+                : Countries.Where(c => c.Id > 2).Select(c => c.Id).Order().ToList();
+
+            result.Add(new FishingFleetInfo(gearType, gearName, fleetCountryId, countryIds));
+        }
+
+        FishingFleets = result;
     }
 }

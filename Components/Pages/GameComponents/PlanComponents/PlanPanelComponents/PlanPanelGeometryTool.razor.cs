@@ -27,6 +27,12 @@ public partial class PlanPanelGeometryTool
             await Parent.SetGeometryTypeIndexAsync(idx);
     }
 
+    private async Task SetGeometryCountryAsync(int? selectorValue)
+    {
+        if (Parent is not null)
+            await Parent.SetGeometryCountryAsync(selectorValue);
+    }
+
     private async Task SetGeometryModeEditAsync()
     {
         if (Parent is not null)

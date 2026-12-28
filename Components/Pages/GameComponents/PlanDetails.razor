@@ -41,14 +41,16 @@
             <PlanIssues @ref="PlanIssuesInstance" Map="@Map" @bind-SelectedPlanIssues="_selectedPlanIssues" OnSubPanelOpening="CloseAllSubPanels" />
         </div>
     </details>
-    @* The policies section must not clip its side-panel when picker is open *@
-    <details class="panel-collapsible-section plan-detail-section @(GameUIStateService.EditMode ? "overflow-visible" : "")" open>
+    @* The policies section must not clip its side-panels (picker in edit mode, policy viewer in both modes) *@
+    <details class="panel-collapsible-section plan-detail-section overflow-visible" open>
         <summary class="panel-collapsible-section-hdr">Policies</summary>
         <div class="plan-detail-section-body">
             <PlanPolicies @ref="PlanPoliciesInstance" 
                           Plan="@_detailPlan" 
                           EditSaving="@_editSaving"
                           @bind-EditPolicyTypes="_editPolicyTypes"
+                          FishingDraft="@_fishingDraft"
+                          EditStartDate="@EditStartDate"
                           OnSubPanelOpening="CloseAllSubPanels" />
         </div>
     </details>
@@ -106,5 +108,6 @@
                  EditStartMonth="@_editStartMonth"
                  EditPlanLayerIds="@_editPlanLayerIds"
                  EditPolicyTypes="@_editPolicyTypes"
+                 FishingDraft="@_fishingDraft"
                  OnSaveError="@OnSaveError"
                  OnSavingChanged="@OnSavingChanged" />

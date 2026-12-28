@@ -1,0 +1,65 @@
+.fishing-effort-panel {
+    width: 520px;
+    max-width: min(520px, calc(100vw - 5rem));
+}
+
+.fishing-effort-body {
+    max-height: 60vh;
+}
+
+.fishing-fleet-section {
+    border-bottom: var(--glass-sep);
+}
+
+.fishing-fleet-section:last-child {
+    border-bottom: none;
+}
+
+.fishing-fleet-summary {
+    gap: 0.5rem;
+    padding: 0.35rem 0.25rem;
+}
+
+.fishing-fleet-name {
+    flex: 1;
+    min-width: 0;
+}
+
+.fishing-fleet-bar {
+    width: 150px;
+    height: 0.55rem;
+    background-color: var(--slider-track);
+    border-radius: 999px;
+}
+
+.fishing-fleet-total {
+    min-width: 5.5rem;
+    text-align: right;
+    color: var(--ui-text-secondary);
+}
+
+.fishing-effort-row {
+    min-height: 1.85rem;
+}
+
+.fishing-effort-country {
+    width: 7rem;
+    flex-shrink: 0;
+    color: var(--ui-text-secondary);
+}
+
+.fishing-effort-input-group {
+    --bs-border-radius-sm: var(--glass-radius);
+    width: 5.6rem;
+}
+
+.fishing-effort-input {
+    padding: 0.12rem 0.3rem;
+}
+
+.fishing-effort-unit {
+    background-color: var(--glass-bg-title);
+    color: var(--bs-secondary);
+    border-color: var(--input-border);
+    padding: 0.12rem 0.3rem;
+}

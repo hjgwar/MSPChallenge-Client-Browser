@@ -103,8 +103,11 @@ public sealed partial class GameSessionService : IAsyncDisposable
     public IReadOnlyList<RestrictionRule> Restrictions     => _restrictions;
     private readonly List<RestrictionRule> _restrictions = new();
 
-    // ── Available policies (from Game/Config policy_settings) ─────────────────
+    // ── Available policies & fishing fleet config (from Game/PolicySimSettings policy_settings) ──
     public IReadOnlyList<PolicySetting> AvailablePolicies { get; private set; } = [];
+    public IReadOnlyList<FishingFleetInfo> FishingFleets { get; private set; } = [];
+    public bool FishingNationalFleets { get; private set; } = false;
+    public bool FishingAllCountryApproval { get; private set; } = false;
 
     public void SetDependencies(
         IReadOnlyList<DependencyGroup> groups,
@@ -291,7 +294,7 @@ public sealed partial class GameSessionService : IAsyncDisposable
                                         var typeStr = ConversionUtils.GetStringProp(g, "type")       ?? "0";
                                         var typeIdx = int.TryParse(typeStr, out var ti) ? ti : 0;
                                         var geoCountry = ConversionUtils.GetIntProp(g, "country");
-                                        geometries.Add(new PlanGeometryItem(pts, geoId, persId, typeIdx, geoCountry));
+                                        geometries.Add(new PlanGeometryItem(pts, geoId, persId, typeIdx, geoCountry, ParseTypeIndices(typeStr)));
                                     }
                                 }
                             }
@@ -319,6 +322,7 @@ public sealed partial class GameSessionService : IAsyncDisposable
                 var policyNames = new List<string>();
                 var policyTypes = new List<string>();
                 var energyGrids = new List<EnergyGridDefinition>();
+                var fishingEfforts = new List<PlanFishingEffort>();
                 if (p.TryGetProperty("policies", out var polEl) && polEl.ValueKind == JsonValueKind.Array)
                 {
                     foreach (var pol in polEl.EnumerateArray())
@@ -339,6 +343,8 @@ public sealed partial class GameSessionService : IAsyncDisposable
 
                         if (ptype == "energy")
                             energyGrids.AddRange(ParseEnergyGrids(pol));
+                        else if (ptype == "fishing")
+                            fishingEfforts.AddRange(ParsePlanFishingEfforts(pol));
                     }
                 }
 
@@ -398,7 +404,8 @@ public sealed partial class GameSessionService : IAsyncDisposable
                     MessageCount: msgCount,
                     Votes: votes,
                     LockedByUserId: lockedByUserId,
-                    EnergyGrids: energyGrids);
+                    EnergyGrids: energyGrids,
+                    FishingEfforts: fishingEfforts);
 
                 var idx = _plans.FindIndex(e => e.PlanId == id);
                 if (idx >= 0)
@@ -419,6 +426,8 @@ public sealed partial class GameSessionService : IAsyncDisposable
                 return dp != 0 ? dp : a.PlanId.CompareTo(b.PlanId);
             });
         }
+
+        ApprovePlansWithAllVotes();
 
         // Source output must be in place before the CEL rows are turned into Production/Wasted.
         ApplyEnergyOutputUpdates(payload);
@@ -612,21 +621,34 @@ public sealed partial class GameSessionService : IAsyncDisposable
                     featureId = idElement.ValueKind == JsonValueKind.String ? idElement.GetString() ?? "" : idElement.ToString();
 
                 var typeIndex = 0;
+                IReadOnlyList<int>? typeIndices = null;
                 if (element.TryGetProperty("type", out var typeElement))
                 {
                     if (typeElement.ValueKind == JsonValueKind.Number)
                         typeIndex = typeElement.GetInt32();
                     else if (typeElement.ValueKind == JsonValueKind.String)
+                    {
                         int.TryParse(typeElement.GetString(), out typeIndex);
+                        typeIndices = ParseTypeIndices(typeElement.GetString());
+                    }
                 }
 
-                parsed.Add(new ParsedLayerGeometry(featureId, typeIndex, coordinates));
+                parsed.Add(new ParsedLayerGeometry(featureId, typeIndex, coordinates,
+                    ConversionUtils.GetStringProp(element, "persistent") ?? "",
+                    ConversionUtils.GetIntProp(element, "country"),
+                    typeIndices));
             }
         }
         catch { /* Ignore malformed cached geometry */ }
 
         return parsed;
     }
+
+    /// <summary>Parses a geometry's type, a comma-separated list on multi-type layers.</summary>
+    private static IReadOnlyList<int> ParseTypeIndices(string? types) =>
+        (types ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(t => int.TryParse(t, out var index) ? index : 0)
+            .ToList();
 
     /// <summary>
     /// Returns projected geometry for a layer at a given point in time (before a plan's start date).
@@ -670,7 +692,8 @@ public sealed partial class GameSessionService : IAsyncDisposable
                 bool isModification = !string.IsNullOrEmpty(geo.PersistentId) && geo.PersistentId != geo.Id;
                 if (isModification)
                     deletedIds.Add(geo.PersistentId);
-                additions.Add(new ParsedLayerGeometry(geo.Id, geo.TypeIndex, geo.Coordinates));
+                additions.Add(new ParsedLayerGeometry(
+                    geo.Id, geo.TypeIndex, geo.Coordinates, geo.PersistentId, geo.Country, geo.TypeIndices));
             }
         }
 

@@ -30,6 +30,9 @@ public partial class PlanPanelState
         bool hasErrors = SelectedPlanIssues.Any(
             i => i.Severity.Equals("ERROR", StringComparison.OrdinalIgnoreCase));
 
-        return PlanStates.GetAvailablePlanStates(plan.State, SelectedPlanApprovalRequired, hasErrors);
+        return PlanStates.GetAvailablePlanStates(plan.State,
+            SelectedPlanApprovalRequired || !GameSessionService.CanCalculateApprovals(plan),
+            hasErrors,
+            GameSessionService.HasAllApprovals(plan));
     }
 }

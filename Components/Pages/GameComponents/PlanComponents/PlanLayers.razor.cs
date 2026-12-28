@@ -91,6 +91,7 @@ public partial class PlanLayers : GameComponentBase, IDisposable
         _drawingUndoStack.Clear();
         _drawingRedoStack.Clear();
         _deletedWorldStateIds.Clear();
+        ResetGeometryCountry();
 
         await Map.MapJSModule.InvokeVoidAsync("startGeometryEdit", layerId, _dotNetRef);
 
@@ -128,6 +129,8 @@ public partial class PlanLayers : GameComponentBase, IDisposable
                 geoType,
                 typeIndex = g.TypeIndex,
                 coords = g.Coordinates.Select(c => new[] { c[0], c[1] }).ToArray(),
+                // As in Unity, geometry without an owner belongs to the EEZ it lies in.
+                country = g.Country > 0 ? g.Country : GameSessionService.GetMainEezCountry(layerEntry, g.Coordinates),
             })
             .ToList();
 
@@ -175,11 +178,9 @@ public partial class PlanLayers : GameComponentBase, IDisposable
     public async Task SetGeometryModeCreateAsync()
     {
         if (Map?.MapJSModule is null || _geometryToolLayerId is null) return;
-        var layerEntry = GameSessionService.LayerEntries.FirstOrDefault(e => e.LayerId == _geometryToolLayerId);
         _geometryToolCreate = true;
         _geometryToolSelectedFeatureId = null;
-        await Map.MapJSModule.InvokeVoidAsync("startGeometryCreate",
-            _geometryToolLayerId, layerEntry?.GeoType ?? "polygon", _geometryToolTypeIndex, _dotNetRef);
+        await StartGeometryCreateAsync(_geometryToolTypeIndex);
         StateHasChanged();
     }
 
@@ -230,24 +231,16 @@ public partial class PlanLayers : GameComponentBase, IDisposable
         }
 
         _geometryToolTypeIndex = idx;
-        if (_geometryToolCreate && Map?.MapJSModule is not null && _geometryToolLayerId is not null)
-        {
-            var layerEntry = GameSessionService.LayerEntries.FirstOrDefault(e => e.LayerId == _geometryToolLayerId);
-            await Map.MapJSModule.InvokeVoidAsync("startGeometryCreate",
-                _geometryToolLayerId, layerEntry?.GeoType ?? "polygon", idx, _dotNetRef);
-        }
+        if (_geometryToolCreate)
+            await StartGeometryCreateAsync(idx);
         StateHasChanged();
     }
 
     public async Task ToggleGeometryTypeBitAsync(int bitIndex)
     {
         _geometryToolTypeIndex ^= 1 << bitIndex;
-        if (_geometryToolCreate && Map?.MapJSModule is not null && _geometryToolLayerId is not null)
-        {
-            var layerEntry = GameSessionService.LayerEntries.FirstOrDefault(e => e.LayerId == _geometryToolLayerId);
-            await Map.MapJSModule.InvokeVoidAsync("startGeometryCreate",
-                _geometryToolLayerId, layerEntry?.GeoType ?? "polygon", _geometryToolTypeIndex, _dotNetRef);
-        }
+        if (_geometryToolCreate)
+            await StartGeometryCreateAsync(_geometryToolTypeIndex);
         StateHasChanged();
     }
 
@@ -305,7 +298,7 @@ public partial class PlanLayers : GameComponentBase, IDisposable
                     await Map.MapJSModule.InvokeVoidAsync("addFeatureToOverlay", JsonSerializer.Serialize(new
                     {
                         featureId = a.TempId, originalLayerId = a.OriginalLayerId,
-                        typeIndex = a.TypeIndex, geoType = a.GeoType, coords = a.Coords
+                        typeIndex = a.TypeIndex, geoType = a.GeoType, coords = a.Coords, country = a.Country
                     }));
                     await UpdateGeometryBadgeAsync(a.TempId, "plus");
                 }
@@ -333,7 +326,7 @@ public partial class PlanLayers : GameComponentBase, IDisposable
                         await Map.MapJSModule.InvokeVoidAsync("addFeatureToOverlay", JsonSerializer.Serialize(new
                         {
                             featureId = d.FeatureId, originalLayerId = d.OriginalLayerId,
-                            typeIndex = d.TypeIndex, geoType = d.GeoType, coords = d.Coords
+                            typeIndex = d.TypeIndex, geoType = d.GeoType, coords = d.Coords, country = d.Country
                         }));
                         await UpdateGeometryBadgeAsync(d.FeatureId, "plus");
                     }
@@ -351,6 +344,9 @@ public partial class PlanLayers : GameComponentBase, IDisposable
                         await Map.MapJSModule.InvokeVoidAsync("removeFeatureFromOverlay", d.FeatureId);
                     }
                 }
+                break;
+            case CountryChangeAction c:
+                await ApplyCountryAsync(c, undo ? c.OldCountry : c.NewCountry);
                 break;
             case TypeChangeAction t:
                 var typeIndex = undo ? t.OldTypeIndex : t.NewTypeIndex;
@@ -383,7 +379,7 @@ public partial class PlanLayers : GameComponentBase, IDisposable
         _drawingUndoStack.Add(new DeleteAction(
             _geometryToolSelectedFeatureId, _geometryToolLayerId,
             _geometryToolSelectedTypeIndex, layerEntry?.GeoType ?? "polygon",
-            _geometryToolSelectedCoords, worldStateId, wasModified));
+            _geometryToolSelectedCoords, worldStateId, wasModified, _geometryToolSelectedCountry));
         _drawingRedoStack.Clear();
         if (worldStateId is not null)
         {
@@ -468,7 +464,8 @@ public partial class PlanLayers : GameComponentBase, IDisposable
             var typeIndex = root.TryGetProperty("typeIndex", out var tiEl) ? tiEl.GetInt32() : _geometryToolTypeIndex;
             var geoType = root.TryGetProperty("geoType", out var gtEl) ? gtEl.GetString() ?? "polygon" : "polygon";
             var coords = ParseCoordArray(root.GetProperty("coords"));
-            _drawingUndoStack.Add(new AddAction(tempId, layerId, typeIndex, geoType, coords));
+            var country = root.TryGetProperty("country", out var cEl) ? cEl.GetInt32() : _geometryToolNewCountry;
+            _drawingUndoStack.Add(new AddAction(tempId, layerId, typeIndex, geoType, coords, country));
             _drawingRedoStack.Clear();
             if (!string.IsNullOrEmpty(tempId))
             {
@@ -500,6 +497,7 @@ public partial class PlanLayers : GameComponentBase, IDisposable
                 _geometryToolSelectedFeatureId = fid;
                 _geometryToolSelectedTypeIndex = root.TryGetProperty("typeIndex", out var tiEl) ? tiEl.GetInt32() : 0;
                 _geometryToolSelectedOriginalTypeIndex = _geometryToolSelectedTypeIndex;
+                _geometryToolSelectedCountry = root.TryGetProperty("country", out var cEl) ? cEl.GetInt32() : 0;
                 _geometryToolSelectedCoords = root.TryGetProperty("coords", out var ceEl) ? ParseCoordArray(ceEl) : [];
                 _geometryToolSelectedWorldStateId = root.TryGetProperty("worldStateId", out var wsEl) && wsEl.ValueKind != JsonValueKind.Null
                     ? wsEl.GetString() : null;
@@ -576,10 +574,10 @@ public partial class PlanLayers : GameComponentBase, IDisposable
     private sealed record MoveAction(
         string FeatureId, string LayerId, double[][] OldCoords, double[][] NewCoords, string? WorldStateId) : DrawingAction;
     private sealed record AddAction(
-        string TempId, string OriginalLayerId, int TypeIndex, string GeoType, double[][] Coords) : DrawingAction;
+        string TempId, string OriginalLayerId, int TypeIndex, string GeoType, double[][] Coords, int Country) : DrawingAction;
     private sealed record DeleteAction(
         string FeatureId, string OriginalLayerId, int TypeIndex, string GeoType, double[][] Coords,
-        string? WorldStateId, bool WasModified) : DrawingAction;
+        string? WorldStateId, bool WasModified, int Country) : DrawingAction;
     private sealed record TypeChangeAction(
         string FeatureId, int OldTypeIndex, int NewTypeIndex, string? WorldStateId, int? OriginalWorldStateTypeIndex = null) : DrawingAction;
 }

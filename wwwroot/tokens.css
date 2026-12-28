@@ -23,6 +23,7 @@
    --ui-text:              var(--bs-light);            /* primary text on dark surfaces */
    --ui-text-secondary:    rgb(222, 226, 230);         /* secondary text on dark surfaces */
    --ui-text-muted:        rgb(173, 181, 189);         /* muted labels/icons on dark surfaces */
+   --bs-secondary-color:   rgb(var(--ui-text-muted));
 
    /* Glass surfaces */
    --glass-bg:             rgba(17, 53, 45, 0.65);     /* dark panel & sidebar background */
@@ -49,7 +50,7 @@
    --accent-info-blue:     rgb(var(--accent-info-blue-rgb)); /* recurring accent blue: timeline needles, dev-console highlights */
 
    /* Semantic status accents (Bootstrap alerts, buttons & badges) */
-   --bs-success-rgb:       25, 135, 84;
+   --bs-success-rgb:       0, 228, 84;
    --bs-success:           rgb(var(--bs-success-rgb));
    --bs-warning-rgb:       255, 193, 7;
    --bs-warning:           rgb(var(--bs-warning-rgb));
@@ -112,6 +113,11 @@
    --slider-selection:     var(--accent-primary-light);
    --slider-handle:        var(--bs-primary);
    --slider-handle-edge:   var(--ui-text);
+   --slider-baseline:      var(--accent-gold);
+   --slider-delta-up:      rgba(var(--bs-success-rgb), 0.55);
+   --slider-delta-down:    rgba(var(--bs-danger-rgb), 0.55);
+   --slider-thumb-size:    1rem;
+   --slider-track-height:  0.4rem;
 
    --bb-confirm-dialog-z-index: 10000;
 }

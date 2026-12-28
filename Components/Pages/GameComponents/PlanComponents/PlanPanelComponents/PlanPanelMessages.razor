@@ -1,6 +1,7 @@
 @inherits GameComponentBase
 @using MSPChallenge_Client_Browser.Components.Pages.GameComponents
 @using MSPChallenge_Client_Browser.Components.Icons
+@using MSPChallenge_Client_Browser.Utils
 <div class="panel panel-side">
     <div class="panel-title panel-side-header">
         Communication 
@@ -29,7 +30,13 @@
                                 <span class="small text-secondary text-nowrap">@FormatPlanMessageTime(message.SentAt.Value)</span>
                             }
                         </div>
-                        <div class="plan-message-text text-break">@message.Message</div>
+                        <div class="plan-message-text text-break">
+                            @foreach (var segment in MessageMarkup.Parse(message.Message))
+                            {
+                                <span class="@(segment.Color is null ? null : "fw-bold")"
+                                      style="@(segment.Color is null ? null : $"color:{segment.Color}")">@segment.Text</span>
+                            }
+                        </div>
                     </div>
                 </div>
             }

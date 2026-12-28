@@ -7,13 +7,18 @@ public static class PlanStates
     public static IReadOnlyList<PlanState> GetAvailablePlanStates(
         PlanState currentState,
         bool requiresApproval,
-        bool hasErrors)
+        bool hasErrors,
+        bool hasAllApprovals = false)
     {
         if (currentState == PlanState.IMPLEMENTED)
             return [];
 
         if (currentState == PlanState.DELETED)
             return [PlanState.DESIGN];
+
+        // An approved plan can only be reopened or archived.
+        if (currentState == PlanState.APPROVED)
+            return [PlanState.DESIGN, PlanState.APPROVED, PlanState.DELETED];
 
         if (hasErrors)
             return [PlanState.DESIGN, PlanState.DELETED];
@@ -23,6 +28,8 @@ public static class PlanStates
             states.Add(PlanState.APPROVED);
         else
             states.Add(PlanState.APPROVAL);
+        if (requiresApproval && currentState == PlanState.APPROVAL && hasAllApprovals)
+            states.Add(PlanState.APPROVED);
         states.Add(PlanState.DELETED);
         return states;
     }

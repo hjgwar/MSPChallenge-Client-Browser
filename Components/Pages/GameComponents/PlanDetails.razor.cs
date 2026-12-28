@@ -55,6 +55,8 @@ public partial class PlanDetails : GameComponentBase, IDisposable
     private int _editStartMonth;
     private HashSet<string> _editPlanLayerIds = [];
     private HashSet<string> _editPolicyTypes = [];
+    private readonly FishingEffortDraft _fishingDraft = new();
+    private int EditStartDate => (_editStartYear - GameSessionService.GameStartYear) * 12 + _editStartMonth - 1;
     private string? _enterEditError;
     private int? _lastDisplayedPlanId;
     // Tracks GameSessionService.GeometryCacheVersion as of the last time the default (no plan
@@ -441,7 +443,8 @@ public partial class PlanDetails : GameComponentBase, IDisposable
                     id = g.Id,
                     coords = g.Coordinates.Select(c => new[] { c[0], c[1] }).ToArray(),
                     isNew = string.IsNullOrEmpty(g.PersistentId) || g.Id == g.PersistentId,
-                    mspType = g.TypeIndex
+                    mspType = g.TypeIndex,
+                    country = g.Country
                 })
                 .ToList();
 

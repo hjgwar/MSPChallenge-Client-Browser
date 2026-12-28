@@ -11,19 +11,16 @@ public partial class PlanPanelApproval
     private bool _sendingVote = false;
     private HashSet<int> _approvalReasonsExpanded = [];
 
-    private async Task VoteOnPlanAsync(int? planId, int vote)
+    private async Task VoteOnPlanAsync(int? planId, int countryId, int vote)
     {
         if (_sendingVote || planId == null || UserSessionService.User?.Country.Id == null) return;
         _sendingVote = true;
         StateHasChanged();
         try
         {
-            await ApiClient.PostFormAsync("Plan/Vote", new[]
-            {
-                new KeyValuePair<string, string>("plan",    planId.ToString() ?? string.Empty),
-                new KeyValuePair<string, string>("country", UserSessionService.User?.Country.Id.ToString() ?? string.Empty),
-                new KeyValuePair<string, string>("vote",    vote.ToString()),
-            });
+            var user = UserSessionService.User;
+            await GameSessionService.VoteOnPlanAsync(planId.Value, countryId, vote,
+                new PlanActor(user.Id, user.Name, user.Country.Id));
         }
         catch { /* Server will correct state on next update */ }
         finally

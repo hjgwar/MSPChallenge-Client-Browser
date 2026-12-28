@@ -816,7 +816,7 @@ export function showPlanGeometry(layersJson) {
                 olGeom = new ol.geom.Point(coordSet[0]);
             }
             const planFeatId = geo.id || ('plan_' + features.length + '_' + Math.random().toString(36).slice(2));
-            const planFeat = new ol.Feature({ geometry: olGeom, mspOriginalLayerId: layer.originalLayerId, mspType: (geo.mspType ?? 0), mspId: planFeatId });
+            const planFeat = new ol.Feature({ geometry: olGeom, mspOriginalLayerId: layer.originalLayerId, mspType: (geo.mspType ?? 0), mspCountry: (geo.country ?? 0), mspId: planFeatId });
             planFeat.setId(planFeatId);
             features.push(planFeat);
 
@@ -1053,18 +1053,21 @@ export function startGeometryEdit(targetLayerId, dotNetRef) {
             const coords = geometryToCoords(f.getGeometry()).map(c => [...c]);
             _drawDotNetRef?.invokeMethodAsync('OnGeometrySelected', JSON.stringify({
                 featureId: f.get('mspId'), typeIndex: f.get('mspType') ?? 0, coords,
+                country: f.get('mspCountry') ?? 0,
                 worldStateId: f.get('_worldStateId') ?? null,
             }));
         } else {
             _drawDotNetRef?.invokeMethodAsync('OnGeometrySelected',
                 JSON.stringify({ featureId: null }));
         }
+        // Deselecting restores the style the feature had when it was selected, which may be outdated.
+        evt.deselected.forEach(_refreshWorldStateStyle);
     });
 
     map.addInteraction(_drawSelect);
 }
 
-export function startGeometryCreate(targetLayerId, geoType, typeIndex, dotNetRef) {
+export function startGeometryCreate(targetLayerId, geoType, typeIndex, dotNetRef, country) {
     stopGeometryEditing();
     _drawDotNetRef     = dotNetRef;
     _drawTargetLayerId = targetLayerId;
@@ -1081,10 +1084,11 @@ export function startGeometryCreate(targetLayerId, geoType, typeIndex, dotNetRef
         f.set('mspId', tempId);
         f.set('mspOriginalLayerId', targetLayerId);
         f.set('mspType', typeIndex);
+        f.set('mspCountry', country);
         f.setId(tempId);
         const coords = geometryToCoords(f.getGeometry()).map(c => [...c]);
         _drawDotNetRef?.invokeMethodAsync('OnGeometryCreated', JSON.stringify({
-            tempId, originalLayerId: targetLayerId, typeIndex, geoType, coords,
+            tempId, originalLayerId: targetLayerId, typeIndex, geoType, coords, country,
         }));
     });
 
@@ -1102,7 +1106,35 @@ export function setFeatureType(featureId, typeIndex) {
     const f = getPlanOverlayFeatureById(featureId);
     if (!f) return;
     f.set('mspType', typeIndex);
+    _refreshWorldStateStyle(f);
     getPlanOverlaySource()?.changed();
+}
+
+export function setFeatureCountry(featureId, country) {
+    const f = getPlanOverlayFeatureById(featureId);
+    if (!f) return;
+    f.set('mspCountry', country);
+    _refreshWorldStateStyle(f);
+    getPlanOverlaySource()?.changed();
+}
+
+function _isWorldStateModified(f) {
+    const origCoords = f.get('_worldStateOrigCoords');
+    const origType = f.get('_worldStateOrigType');
+    const origCountry = f.get('_worldStateOrigCountry');
+    return (origCoords && !_coordsEqual(origCoords, geometryToCoords(f.getGeometry())))
+        || (origType !== undefined && f.get('mspType') !== origType)
+        || (origCountry !== undefined && f.get('mspCountry') !== origCountry);
+}
+
+// Unchanged world-state features are transparent (the base layer shows them); changed ones must be visible.
+function _refreshWorldStateStyle(f) {
+    if (!f.get('_worldStateId') || f.get('_isMarkedForDeletion')) return;
+    const modified = _isWorldStateModified(f);
+    f.set('_worldStateModified', !!modified);
+    // A selected feature keeps its highlight; this runs again when it's deselected.
+    if (_drawSelect?.getFeatures().getArray().includes(f)) return;
+    f.setStyle(modified ? null : worldStateUnmodifiedStyle);
 }
 
 export function removeFeatureFromOverlay(featureId) {
@@ -1126,6 +1158,7 @@ export function addFeatureToOverlay(featureJson) {
     f.set('mspId', featureId);
     f.set('mspOriginalLayerId', originalLayerId);
     f.set('mspType', typeIndex ?? 0);
+    f.set('mspCountry', data.country ?? 0);
     if (data.worldStateId) {
         f.set('_worldStateId', data.worldStateId);
         f.set('_worldStateOrigCoords', coords.map(c => [...c]));
@@ -1192,10 +1225,13 @@ export function getFeatureModifiedStatus(featureId) {
     // Check if coordinates were modified
     if (feature.get('_worldStateModified') === true) return true;
     
-    // Also check if type was modified
+    // Also check if type or owner was modified
     const origType = feature.get('_worldStateOrigType');
     const currentType = feature.get('mspType');
     if (origType !== undefined && currentType !== origType) return true;
+
+    const origCountry = feature.get('_worldStateOrigCountry');
+    if (origCountry !== undefined && feature.get('mspCountry') !== origCountry) return true;
     
     return false;
 }
@@ -1271,6 +1307,8 @@ export function loadWorldStateFeatures(featuresJson) {
         f.set('_worldStateId',        String(item.id));                    // id = worldStateId for base/prior features
         f.set('_worldStateOrigCoords', coords.map(c => [...c]));          // snapshot for change detection
         f.set('_worldStateOrigType',  item.typeIndex ?? 0);                // original type for change detection
+        f.set('mspCountry',           item.country ?? 0);
+        f.set('_worldStateOrigCountry', item.country ?? 0);
         f.set('_worldStateModified',  false);                              // not modified yet
         f.setStyle(worldStateUnmodifiedStyle);                             // transparent until modified
         f.setId(String(item.id));
@@ -1291,15 +1329,8 @@ export function removeUnchangedWorldStateFeatures(layerId) {
         if (f.get('mspOriginalLayerId') !== layerId) continue;
         if (!f.get('_worldStateId')) continue; // not a world-state feature
         const origCoords = f.get('_worldStateOrigCoords');
-        const origType = f.get('_worldStateOrigType');
-        if (!origCoords) { toRemove.push(f); continue; }
-        const curCoords = geometryToCoords(f.getGeometry());
-        const curType = f.get('mspType');
-        // Check both coordinates and type - if either changed, keep the feature
-        const coordsChanged = !_coordsEqual(origCoords, curCoords);
-        const typeChanged = origType !== undefined && curType !== origType;
-        if (!coordsChanged && !typeChanged) toRemove.push(f); // unchanged
-        // else: modified — keep in overlay until Accept
+        if (!origCoords || !_isWorldStateModified(f)) toRemove.push(f); // unchanged
+        else _refreshWorldStateStyle(f); // modified — keep in overlay until Accept
     }
     for (const f of toRemove) source.removeFeature(f);
 }
@@ -1336,6 +1367,8 @@ export function getOverlayFeaturesJson(layerId) {
             worldStateId:   f.get('_worldStateId') ?? null,
             originalCoords: origCoords ? origCoords.map(c => [...c]) : null,
             coords,
+            country:        f.get('mspCountry') ?? 0,
+            originalCountry: f.get('_worldStateOrigCountry') ?? null,
         });
     }
     return JSON.stringify(result);
@@ -1470,8 +1503,12 @@ export function isFeatureInOriginalState(featureId) {
     const currentType = overlayFeature.get('mspType');
     if (!currentGeom) return false;
     
-    // Check if type matches original
+    // Check if type and owner match the original
     if (origType !== undefined && currentType !== origType) {
+        return false;
+    }
+    const origCountry = overlayFeature.get('_worldStateOrigCountry');
+    if (origCountry !== undefined && overlayFeature.get('mspCountry') !== origCountry) {
         return false;
     }
     

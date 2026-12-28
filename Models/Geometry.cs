@@ -12,7 +12,10 @@ public sealed record EezPolygon(int CountryId, IReadOnlyList<double[]> Points);
 public sealed record ParsedLayerGeometry(
         string FeatureId,
         int TypeIndex,
-        IReadOnlyList<double[]> Coordinates);
+        IReadOnlyList<double[]> Coordinates,
+        string PersistentId = "",
+        int Country = 0,
+        IReadOnlyList<int>? TypeIndices = null);
 
 /// <summary>Overlay feature data from JavaScript map for plan geometry editing.</summary>
 public sealed record OverlayFeatureDto(
@@ -20,7 +23,9 @@ public sealed record OverlayFeatureDto(
     int TypeIndex,
     string? WorldStateId,
     double[][]? OriginalCoords,
-    double[][] Coords);
+    double[][] Coords,
+    int Country = 0,
+    int? OriginalCountry = null);
 
 /// <summary>A geometry item contributed to the map by a finalised plan, spanning one base layer.</summary>
 public sealed record PlanProjectionFeature(
