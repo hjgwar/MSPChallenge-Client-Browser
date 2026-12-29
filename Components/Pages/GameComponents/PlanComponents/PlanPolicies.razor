@@ -66,26 +66,30 @@
         }
     }
 </div>
-@if (_policyToolPolicyType == "fishing" || GameUIStateService.EditMode)
-{
-    <div class="position-relative overflow-visible">
-        @if (_policyToolPolicyType == "fishing")
+
+<div class="position-relative overflow-visible">
+    @if (_policyToolPolicyType == "fishing")
+    {
+        <PlanPanelFishingEffort Plan="@_fishingPlan"
+                                Draft="@FishingDraft"
+                                OnClose="CloseSubPanel" />
+    }
+    @if (_policyToolPolicyType == "shipping")
+    {
+        <PlanPanelShippingSafetyZones Plan="@_detailPlan"
+                                      OnClose="CloseSubPanel" />
+    }
+
+    @if (GameUIStateService.EditMode)
+    {
+        @if (_policyPickerOpen)
         {
-            <PlanPanelFishingEffort Plan="@_fishingPlan"
-                                    Draft="@FishingDraft"
-                                    OnClose="CloseSubPanel" />
+            <PlanPanelPolicyPicker SelectedPolicyTypes="@_editPolicyTypes" 
+                                    OnTogglePolicyType="@OnTogglePolicyType" 
+                                    OnClose="@TogglePolicyPicker" />
         }
-        @if (GameUIStateService.EditMode)
-        {
-            @if (_policyPickerOpen)
-            {
-                <PlanPanelPolicyPicker SelectedPolicyTypes="@_editPolicyTypes" 
-                                       OnTogglePolicyType="@OnTogglePolicyType" 
-                                       OnClose="@TogglePolicyPicker" />
-            }
-            <button class="btn btn-outline-secondary w-100 mt-1 py-1 px-2" type="button" disabled="@EditSaving" @onclick="TogglePolicyPicker">
-                Add or remove policies
-            </button>
-        }
-    </div>
-}
+        <button class="btn btn-outline-secondary w-100 mt-1 py-1 px-2" type="button" disabled="@EditSaving" @onclick="TogglePolicyPicker">
+            Add or remove policies
+        </button>
+    }
+</div>

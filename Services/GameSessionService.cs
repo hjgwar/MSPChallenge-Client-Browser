@@ -323,6 +323,7 @@ public sealed partial class GameSessionService : IAsyncDisposable
                 var policyTypes = new List<string>();
                 var energyGrids = new List<EnergyGridDefinition>();
                 var fishingEfforts = new List<PlanFishingEffort>();
+                var shippingSafetyZones = new List<PlanShippingSafetyZone>();
                 if (p.TryGetProperty("policies", out var polEl) && polEl.ValueKind == JsonValueKind.Array)
                 {
                     foreach (var pol in polEl.EnumerateArray())
@@ -345,6 +346,8 @@ public sealed partial class GameSessionService : IAsyncDisposable
                             energyGrids.AddRange(ParseEnergyGrids(pol));
                         else if (ptype == "fishing")
                             fishingEfforts.AddRange(ParsePlanFishingEfforts(pol));
+                        else if (ptype == "shipping")
+                            shippingSafetyZones.AddRange(ParsePlanShippingSafetyZones(pol));
                     }
                 }
 
@@ -405,7 +408,9 @@ public sealed partial class GameSessionService : IAsyncDisposable
                     Votes: votes,
                     LockedByUserId: lockedByUserId,
                     EnergyGrids: energyGrids,
-                    FishingEfforts: fishingEfforts);
+                    FishingEfforts: fishingEfforts,
+                    ShippingSafetyZones: shippingSafetyZones
+                );
 
                 var idx = _plans.FindIndex(e => e.PlanId == id);
                 if (idx >= 0)

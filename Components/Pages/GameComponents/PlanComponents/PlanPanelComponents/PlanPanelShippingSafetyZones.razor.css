@@ -1,0 +1,8 @@
+.shipping-safety-zone-panel {
+    width: 520px;
+    max-width: min(520px, calc(100vw - 5rem));
+}
+
+.shipping-safety-zone-input {
+    width: 100px;
+}

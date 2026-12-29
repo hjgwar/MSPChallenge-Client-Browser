@@ -43,3 +43,9 @@ public sealed record FishingFleetInfo(
     string Name,
     int CountryId,
     IReadOnlyList<int> CountryIds);
+
+public sealed record PlanShippingSafetyZone(
+    int LayerId,
+    int TypeId,
+    int CountryId,
+    double RestrictionSize);

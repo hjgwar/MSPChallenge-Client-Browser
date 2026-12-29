@@ -16,10 +16,12 @@ public sealed record Plan(
     IReadOnlyDictionary<int, int>? Votes = null,
     int LockedByUserId = 0,
     IReadOnlyList<EnergyGridDefinition>? EnergyGrids = null,
-    IReadOnlyList<PlanFishingEffort>? FishingEfforts = null)
+    IReadOnlyList<PlanFishingEffort>? FishingEfforts = null,
+    IReadOnlyList<PlanShippingSafetyZone>? ShippingSafetyZones = null)
 {
     /// <summary>The values this plan's "fishing" policy sets, if any.</summary>
     public IReadOnlyList<PlanFishingEffort> FishingEfforts { get; init; } = FishingEfforts ?? [];
+    public IReadOnlyList<PlanShippingSafetyZone> ShippingSafetyZones { get; init; } = ShippingSafetyZones ?? [];
     public IReadOnlyList<string> PolicyNames { get; init; } = PolicyNames ?? [];
     public IReadOnlyList<string> PolicyTypes { get; init; } = PolicyTypes ?? [];
     public IReadOnlyList<PlanLayerData> Layers { get; init; } = Layers ?? [];
