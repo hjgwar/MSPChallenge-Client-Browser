@@ -1,3 +1,19 @@
+.baseline-range-slider-input-group {
+    --bs-border-radius-sm: var(--glass-radius);
+    width: 5.6rem;
+}
+
+.baseline-range-slider-input {
+    padding: 0.12rem 0.3rem;
+}
+
+.baseline-range-slider-unit {
+    background-color: var(--glass-bg-title);
+    color: var(--bs-secondary);
+    border-color: var(--input-border);
+    padding: 0.12rem 0.3rem;
+}
+
 .baseline-slider {
     min-height: calc(var(--slider-thumb-size) + 0.65rem);
     padding-top: 0.45rem;

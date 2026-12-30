@@ -205,7 +205,6 @@ public class PlanApprovalTests
             Country: country,
             StartDate: 0,
             ConstructionTime: 0,
-            PolicyNames: [],
             PolicyTypes: [],
             Layers: layers
         );

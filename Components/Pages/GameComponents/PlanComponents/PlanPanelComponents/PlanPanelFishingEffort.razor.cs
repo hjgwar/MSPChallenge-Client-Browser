@@ -13,12 +13,6 @@ public partial class PlanPanelFishingEffort : GameComponentBase
     private FishingEfforts GetEfforts() =>
         GameSessionService.GetFishingEfforts(Plan, GameUIStateService.EditMode ? Draft : null);
 
-    private void OnNumericInputChanged(int gearType, int countryId, ChangeEventArgs e)
-    {
-        if (double.TryParse(e.Value?.ToString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var pct))
-            OnEffortPercentChanged(gearType, countryId, pct);
-    }
-
     private void OnEffortPercentChanged(int gearType, int countryId, double newPercent)
     {
         if (!GetEfforts().Planned.TryGetValue(gearType, out var currentEfforts))
@@ -59,16 +53,7 @@ public partial class PlanPanelFishingEffort : GameComponentBase
         StateHasChanged();
     }
 
-    private string GetCountryName(int countryId) =>
-        GameSessionService.Countries.FirstOrDefault(c => c.Id == countryId)?.Name ?? $"Country {countryId}";
-
-    private string GetCountryColor(int countryId) =>
-        GameSessionService.Countries.FirstOrDefault(c => c.Id == countryId)?.Color ?? "var(--bs-secondary)";
-
     private static string FormatPercent(double pct) =>
-        Math.Round(pct, 2).ToString("0.##", CultureInfo.InvariantCulture);
-
-    private static string FormatInputValue(double pct) =>
         Math.Round(pct, 2).ToString("0.##", CultureInfo.InvariantCulture);
 
     private static string FormatCssPercent(double pct) =>

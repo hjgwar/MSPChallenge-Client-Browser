@@ -319,7 +319,6 @@ public sealed partial class GameSessionService : IAsyncDisposable
                     .DefaultIfEmpty(0)
                     .Max();
 
-                var policyNames = new List<string>();
                 var policyTypes = new List<string>();
                 var energyGrids = new List<EnergyGridDefinition>();
                 var fishingEfforts = new List<PlanFishingEffort>();
@@ -329,19 +328,7 @@ public sealed partial class GameSessionService : IAsyncDisposable
                     foreach (var pol in polEl.EnumerateArray())
                     {
                         var ptype = ConversionUtils.GetStringProp(pol, "policy_type")?.ToLowerInvariant();
-                        var display = ptype switch
-                        {
-                            "fishing"  => "Fishing Effort",
-                            "energy"   => "Energy Distribution",
-                            "shipping" => "Shipping Safety Zones",
-                            _          => null
-                        };
-                        if (display is not null && !policyNames.Contains(display))
-                        {
-                            policyNames.Add(display);
-                            policyTypes.Add(ptype!);
-                        }
-
+                        policyTypes.Add(ptype!);
                         if (ptype == "energy")
                             energyGrids.AddRange(ParseEnergyGrids(pol));
                         else if (ptype == "fishing")
@@ -401,7 +388,6 @@ public sealed partial class GameSessionService : IAsyncDisposable
                     Country: country,
                     StartDate: startdate,
                     ConstructionTime: constructionTime,
-                    PolicyNames: policyNames,
                     PolicyTypes: policyTypes,
                     Layers: planLayers,
                     MessageCount: msgCount,

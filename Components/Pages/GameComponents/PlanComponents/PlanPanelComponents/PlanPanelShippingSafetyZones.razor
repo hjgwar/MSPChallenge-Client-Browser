@@ -16,48 +16,98 @@
         }
         else
         {
-            @foreach (PlanLayerData planLayerData in Plan.Layers)
+            @if (GameUIStateService.EditMode)
             {
-                Layer? originalLayer = GameSessionService.LayerEntries.FirstOrDefault(entry => entry.LayerId == planLayerData.OriginalLayerId);
-                if (originalLayer is null)
-                    continue;
-
-                @foreach (TypeDef typeDef in originalLayer.TypeDefs)
+                @foreach (PlanLayerData planLayerData in Plan.Layers)
                 {
-                    <details class="panel-collapsible-section ">
-                        <summary class="panel-collapsible-section-hdr">
-                            @originalLayer.LayerName (@typeDef.Label)
-                        </summary>
-
-                        @if (GameUIStateService.EditMode)
-                        {
-                            <div class="d-flex flex-column gap-1 px-2 pb-2">
-                                <div class="d-flex align-items-center gap-2">
-                                    <span class="user-dot" style="@($"background: {UserSessionService.User.Country.Color};")"></span>
-                                    <span class="text-truncate" title="@UserSessionService.User.Country.Name">@UserSessionService.User.Country.Name</span>
-                                    <div class="shipping-safety-zone-input input-group input-group-sm flex-shrink-0">
-                                        <input type="number"
-                                            class="form-control form-control-sm text-end"
-                                            min="0"
-                                            max="10"
-                                            step="0.01"
-                                            value="0"
-                                            aria-label="Shipping safety zone input")"
-                                            />
-                                        <span class="input-group-text px-1">km</span>
+                    Layer? originalLayer = GameSessionService.LayerEntries.FirstOrDefault(entry => entry.LayerId == planLayerData.OriginalLayerId);
+                    if (originalLayer is null)
+                        continue;
+                    int key = 0;
+                    foreach (TypeDef typeDef in originalLayer.TypeDefs)
+                    {
+                        // find all countries' shipping safety zones already defined for this originalLayer & typeDef combination
+                        IEnumerable<PlanShippingSafetyZone> shippingSafetyZonesLayerType = Plan.ShippingSafetyZones
+                            .Where(zone => zone.LayerId == planLayerData.OriginalLayerId && zone.TypeId == key);
+                        <details class="panel-collapsible-section shipping-safety-zone-section">
+                            <summary class="panel-collapsible-section-hdr shipping-safety-zone-summary">
+                                @originalLayer.DisplayName (@typeDef.Label)
+                            </summary>                            
+                                @if (UserSessionService.IsAdmin) 
+                                {
+                                    foreach (Country country in GameSessionService.Countries)
+                                    {
+                                        // find the shipping safety zone for this country, originalLayer & typeDef combination
+                                        PlanShippingSafetyZone? shippingSafetyZone = shippingSafetyZonesLayerType.FirstOrDefault(zone => zone.CountryId == country.Id);
+                                        <div class="d-flex flex-column gap-1 px-2 pb-2">
+                                            <div class="d-flex align-items-center gap-2">
+                                                <span class="user-dot" style="@($"background: {country.Color};")"></span>
+                                                <span class="w-25 text-truncate" title="@country.Name">@country.Name</span>
+                                                <BaselineRangeSlider Value="@(shippingSafetyZone is null ? 0 : Math.Round(shippingSafetyZone.RestrictionSize * 10, 2))"
+                                                                    ValueUnit="km"
+                                                                    BaselineValue="0"
+                                                                    Min="0"
+                                                                    Max="10"
+                                                                    Step="0.01"
+                                                                    AriaLabel="Shipping safety zone input"
+                                                                    BaselineLabel=""
+                                                                    ValueChanged="@(v => OnRestrictionSizeChanged(originalLayer.LayerId, key, country.Id, v))" />
+                                            </div>
+                                        </div>
+                                    }
+                                }
+                                else
+                                {
+                                    // find the shipping safety zone for the user's country, originalLayer & typeDef combination
+                                    PlanShippingSafetyZone? shippingSafetyZone = shippingSafetyZonesLayerType.FirstOrDefault(zone => zone.CountryId == UserSessionService.User.Country.Id);
+                                    <div class="d-flex flex-column gap-1 px-2 pb-2">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span class="user-dot" style="@($"background: {UserSessionService.User.Country.Color};")"></span>
+                                            <span class="w-25 text-truncate" title="@UserSessionService.User.Country.Name">@UserSessionService.User.Country.Name</span>
+                                            <BaselineRangeSlider Value="@(shippingSafetyZone is null ? 0 : Math.Round(shippingSafetyZone.RestrictionSize * 10, 2))"
+                                                                ValueUnit="km"
+                                                                BaselineValue="0"
+                                                                Min="0"
+                                                                Max="10"
+                                                                Step="0.01"
+                                                                AriaLabel="Shipping safety zone input"
+                                                                BaselineLabel=""
+                                                                ValueChanged="@(v => OnRestrictionSizeChanged(originalLayer.LayerId, key, UserSessionService.User.Country.Id, v))" />
+                                        </div>
                                     </div>
-                                    <BaselineRangeSlider Value="0"
-                                                        BaselineValue="0"
-                                                        Min="0"
-                                                        Max="10"
-                                                        Step="0.01"
-                                                        AriaLabel="Shipping safety zone input"
-                                                        BaselineLabel=""
-                                                        ValueChanged="@(v => OnEffortPercentChanged())" />
+                                }
+                        </details>
+                        key = key + 1;
+                    }
+                }
+            }
+            else
+            {
+                if (Plan.ShippingSafetyZones.Count == 0)
+                {
+                    <div class="panel-side-empty">No shipping safety zones have been defined in this plan.</div>
+                }
+                else
+                {
+                    foreach (PlanShippingSafetyZone zone in Plan.ShippingSafetyZones)
+                    {
+                        Layer? layer = GameSessionService.LayerEntries.FirstOrDefault(l => l.LayerId == zone.LayerId);
+                        if (layer == null) continue;
+                        TypeDef typeDef = layer.TypeDefs[zone.TypeId];
+                        Country? country = GameSessionService.Countries.FirstOrDefault(c => c.Id == zone.CountryId);
+                        <div class="d-flex flex-column gap-1 px-2 pb-2">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="user-dot" style="@($"background: {country?.Color};")"></span>
+                                <span class="text-truncate" title="@country?.Name">@country?.Name</span>
+                                <span>@layer.DisplayName (@typeDef.Label)</span>
+                            </div>
+                            <div class="progress" role="progressbar" aria-valuenow="@zone.RestrictionSize * 10" aria-valuemin="0" aria-valuemax="10">
+                                <div class="progress-bar" style="background: #007bff; width: @(zone.RestrictionSize * 100)%;">
+                                    @(Math.Round(zone.RestrictionSize * 10, 2)) km
                                 </div>
                             </div>
-                        }
-                    </details>
+                        </div>
+                    }
                 }
             }
         }

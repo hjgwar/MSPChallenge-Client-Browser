@@ -12,6 +12,7 @@ public partial class PlanPolicies : GameComponentBase
     [Parameter] public EventCallback OnSubPanelOpening { get; set; }
     /// <summary>Owned by PlanDetails so it can be saved; kept until leaving Edit Mode or switching plans.</summary>
     [Parameter] public FishingEffortDraft FishingDraft { get; set; } = new();
+    [Parameter] public ShippingSafetyZoneDraft ShippingDraft { get; set; } = new();
     [Parameter] public int EditStartDate { get; set; }
 
     private Plan _detailPlan => Plan ?? new Plan();
@@ -37,6 +38,7 @@ public partial class PlanPolicies : GameComponentBase
         if (currentPlanId != _lastPlanId || (_wasEditing && !isEditing))
         {
             FishingDraft.Clear();
+            ShippingDraft.Clear();
             _policyToolPolicyType = null;
             _policyPickerOpen = false;
         }
@@ -88,6 +90,12 @@ public partial class PlanPolicies : GameComponentBase
         {
             FishingDraft.Discard();
             if (_policyToolPolicyType == "fishing")
+                _policyToolPolicyType = null;
+        }
+        else if (policyType == "shipping")
+        {
+            ShippingDraft.Discard();
+            if (_policyToolPolicyType == "shipping")
                 _policyToolPolicyType = null;
         }
         

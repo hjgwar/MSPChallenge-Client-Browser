@@ -15,14 +15,14 @@
     }
     @if (CanChangeState())
     {
-        <button class="link-light link-opacity-75 link-opacity-100-hover d-flex align-items-center gap-2 w-100 bg-transparent border-0 p-0 text-start lh-sm" type="button" @onclick="TogglePlanStatePanel">
+        <button class="btn btn-outline-light d-flex align-items-center gap-2 w-100 text-start py-1 px-2 lh-sm @(_planStateOpen ? "active" : "")" type="button" @onclick="TogglePlanStatePanel">
             <CalendarIcon />
             <span>Plan state: @PlanStates.PlanStateLabel(Plan?.State)</span>
         </button>
     }
     else
     {
-        <div class="d-flex align-items-center gap-2 text-light text-opacity-75 lh-sm">
+        <div class="d-flex align-items-center gap-2 text-light text-opacity-75 lh-sm ms-2">
             <CalendarIcon />
             <span>Plan state: @PlanStates.PlanStateLabel(Plan?.State)</span>
         </div>

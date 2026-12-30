@@ -7,10 +7,15 @@ namespace MSPChallenge_Client_Browser.Components.Pages.GameComponents.PlanCompon
 public partial class PlanPanelShippingSafetyZones : GameComponentBase
 {
     [Parameter] public Plan? Plan { get; set; }
+    [Parameter] public ShippingSafetyZoneDraft Draft { get; set; } = new();
     [Parameter] public EventCallback OnClose { get; set; }
 
-    private void OnEffortPercentChanged()
+    private ShippingSafetyZones GetShippingSafetyZones() =>
+        GameSessionService.GetShippingSafetyZones(Plan, GameUIStateService.EditMode ? Draft : null);
+
+    private void OnRestrictionSizeChanged(string layerId, int typeId, int countryId, double newSize)
     {
+        Draft.Changes[countryId][layerId][typeId] = newSize;
         StateHasChanged();
     }
 }
