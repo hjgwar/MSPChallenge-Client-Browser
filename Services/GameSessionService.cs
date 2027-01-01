@@ -119,9 +119,9 @@ public sealed partial class GameSessionService : IAsyncDisposable
 
     // ── Change notification ────────────────────────────────────────────────────
     /// <summary>
-    /// Raised on a background thread when live WebSocket state has been updated,
-    /// or when UI state in <see cref="GameUIStateService"/> changes (via relay).
-    /// Subscribers must marshal to the Blazor UI thread via InvokeAsync.
+    /// Raised on the Blazor circuit when live WebSocket state has been updated (see
+    /// <see cref="WebSocketService.MessageReceived"/>), or when UI state in
+    /// <see cref="GameUIStateService"/> changes (via relay).
     /// </summary>
     public event Action? Changed;
 
@@ -654,8 +654,7 @@ public sealed partial class GameSessionService : IAsyncDisposable
 
     /// <summary>The plans a later plan builds on: those before it that left Design and weren't archived.</summary>
     private IEnumerable<Plan> GetFinalisedPlansBefore(int startDate, int planId) =>
-        // A copy, as server updates change the list on a background thread.
-        _plans.ToArray()
+        _plans
             .Where(p => Utils.PlanCalculations.PlanStates.IsFinalisedPlanState(p.State) && PlanPrecedes(p, startDate, planId))
             .OrderBy(p => p.StartDate)
             .ThenBy(p => p.PlanId);

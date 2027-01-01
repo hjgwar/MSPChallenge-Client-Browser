@@ -87,7 +87,7 @@ public partial class GameSessionService
         else
         {
             sizes = [];
-            ApplyShippingZones(sizes, _plans.ToArray()
+            ApplyShippingZones(sizes, _plans
                 .Where(p => p.State == PlanState.IMPLEMENTED && (viewingMonth is null || p.StartDate <= viewingMonth))
                 .OrderBy(p => p.StartDate)
                 .ThenBy(p => p.PlanId)
@@ -106,7 +106,7 @@ public partial class GameSessionService
             var layer = LayerEntries.FirstOrDefault(e => e.LayerId == layerId);
             var geometries = GetParsedLayerGeometries(layerId)
                 .Select(g => (Id: g.FeatureId, g.Country, g.Coordinates))
-                .Concat(_plans.ToArray().SelectMany(p => p.Layers)
+                .Concat(_plans.SelectMany(p => p.Layers)
                     .Where(l => l.OriginalLayerId == layerId)
                     .SelectMany(l => l.Geometry)
                     .Select(g => (g.Id, g.Country, g.Coordinates)));

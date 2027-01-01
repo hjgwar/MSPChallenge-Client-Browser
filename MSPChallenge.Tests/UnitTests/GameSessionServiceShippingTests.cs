@@ -102,7 +102,7 @@ public class GameSessionServiceShippingTests
                 .Select(i => $$"""{ "id": {{i}}, "type": "0", "geometry": [[0,0]] }""")) + "]"
         });
 
-        // Server updates arrive on a background thread and drop the cache while the UI reads it.
+        // Several threads may fill the cache at once; none may see it half filled.
         for (var round = 0; round < 50; round++)
         {
             state.ClearGeometryCaches();

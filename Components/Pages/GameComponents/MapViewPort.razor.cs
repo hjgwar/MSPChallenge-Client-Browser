@@ -36,7 +36,7 @@ public partial class MapViewPort : IDisposable
     private void OnGameStateChanged()
     {
         if (MapJSModule is null) return;
-        // Server updates raise this on a background thread; build the zones on the component's own.
+        // Queued on the component's context, so the change that raised this is complete.
         _ = InvokeAsync(() => SendShippingZonesAsync(BuildShippingZonePayload()));
 
         if (_sentEnergyOutputVersion == GameSessionService.EnergyOutputVersion) return;

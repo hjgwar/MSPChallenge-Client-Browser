@@ -9,24 +9,25 @@ namespace MSPChallenge_Client_Browser.Services;
 /// Manages the persistent WebSocket connection to the MSP Challenge game server.
 /// <para>
 /// Usage:
-/// 1. Call <see cref="ConnectAndSubscribeAsync"/> once after all layers are loaded.
+/// 1. Call <see cref="ConnectAndSubscribeAsync"/> from the Blazor circuit once all layers are loaded.
 /// 2. Subscribe to <see cref="MessageReceived"/> to react to incoming messages.
-///    The event fires on a background thread — use InvokeAsync when updating Blazor state.
 ///    Messages are not retained after dispatch; subscribers must capture what they need.
 /// </para>
 /// </summary>
-public sealed class WebSocketService : IAsyncDisposable
+public sealed class WebSocketService(ILogger<WebSocketService>? logger = null) : IAsyncDisposable
 {
     // ── Connection state ───────────────────────────────────────────────────────
     private ClientWebSocket?            _ws;
     private CancellationTokenSource     _cts = new();
+    // The circuit of whoever connected: messages are handled there, one at a time and in order.
+    private SynchronizationContext?     _dispatchContext;
 
     public WebSocketState State => _ws?.State ?? WebSocketState.None;
 
     // ── Events ─────────────────────────────────────────────────────────────────
     /// <summary>
-    /// Raised on a background thread each time a recognised message is stored.
-    /// Callers must marshal back to the Blazor UI thread (e.g. InvokeAsync).
+    /// Raised for each recognised message, on the Blazor circuit that connected. Handlers may therefore
+    /// change game data without racing the components that read it, and must not block.
     /// </summary>
     public event Action<WsMessage>? MessageReceived;
 
@@ -43,6 +44,7 @@ public sealed class WebSocketService : IAsyncDisposable
         int    teamId,
         int    userId)
     {
+        _dispatchContext = SynchronizationContext.Current;
         _ws = new ClientWebSocket();
         _ws.Options.SetRequestHeader("Authorization",   $"Bearer {accessToken}");
         _ws.Options.SetRequestHeader("Game-Session-Id", gameSessionId.ToString());
@@ -129,9 +131,36 @@ public sealed class WebSocketService : IAsyncDisposable
             if (headerName is not ("Game/Latest" or "Batch/ExecuteBatch" or "ImmersiveSessions/Update"))
                 return;
 
-            MessageReceived?.Invoke(msg);
+            Dispatch(msg);
         }
-        catch { /* malformed message — skip */ }
+        catch (JsonException ex)
+        {
+            logger?.LogWarning(ex, "Ignored a malformed message from the game server");
+        }
+    }
+
+    private void Dispatch(WsMessage msg)
+    {
+        if (_dispatchContext is null)
+            RaiseMessageReceived(msg);
+        else
+            _dispatchContext.Post(_ => RaiseMessageReceived(msg), null);
+    }
+
+    private void RaiseMessageReceived(WsMessage msg)
+    {
+        // One by one: an exception here would otherwise end the circuit or skip the other handlers.
+        foreach (var handler in MessageReceived?.GetInvocationList() ?? [])
+        {
+            try
+            {
+                ((Action<WsMessage>)handler)(msg);
+            }
+            catch (Exception ex)
+            {
+                logger?.LogError(ex, "Handling a {Header} message failed", msg.HeaderName);
+            }
+        }
     }
 
     private static string? TryGetStringProp(JsonElement el, string name)
