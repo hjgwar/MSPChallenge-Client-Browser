@@ -6,9 +6,7 @@ using FluentAssertions;
 using Microsoft.Extensions.Configuration;
 using MSPChallenge_Client_Browser.Models;
 using MSPChallenge_Client_Browser.Services;
-using MSPChallenge_Client_Browser.Utils.PlanCalculations;
 using Xunit;
-using PlanState = MSPChallenge_Client_Browser.Models.PlanState;
 
 namespace MSPChallenge.Tests.UnitTests;
 
@@ -137,6 +135,33 @@ public class GameSessionServiceApprovalTests
     }
 
     [Fact]
+    public void GetApprovalRequirements_AllCountriesType_RequiresEveryCountryButTheOwner()
+    {
+        var state = CreateMapState("AllCountries");
+
+        RequiredCountries(state, MapPlan([new([[1, 5], [2, 5]], Id: "a")])).Should().Equal(4, 5);
+    }
+
+    [Fact]
+    public void GetApprovalRequirements_EezGeometryInOwnEez_RequiresNoApproval()
+    {
+        var state = CreateMapState("EEZ");
+
+        RequiredCountries(state, MapPlan([new([[1, 5], [2, 5]], Id: "a", Country: 3)])).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void GetApprovalRequirements_SeveralLayers_CombinesTheirRequirements()
+    {
+        var state = CreateMapState("AreaManager");
+        state.LayerEntries.Add(new Layer { LayerId = "2", GeoType = "line", TypeDefs = [new("EEZ", "#000000", null, "EEZ")] });
+        var plan = MapPlan([new([[1, 5], [2, 5]], Id: "a")]);
+        plan = plan with { Layers = [.. plan.Layers, new("9", "2", "ACTIVE", [new([[11, 5], [12, 5]], Id: "b")], [])] };
+
+        RequiredCountries(state, plan).Should().Equal(2, 4);
+    }
+
+    [Fact]
     public async Task VoteOnPlanAsync_ApprovesPlanByStateNameOnceEveryRequiredCountryAgreed()
     {
         var (state, http) = CreateState(allCountryApproval: true);
@@ -160,21 +185,5 @@ public class GameSessionServiceApprovalTests
             .Single(r => r.GetProperty("endpoint").GetString() == "api/Plan/SetState");
         JsonDocument.Parse(setState.GetProperty("endpoint_data").GetString()!).RootElement
             .GetProperty("state").GetString().Should().Be("APPROVED");
-    }
-
-    [Fact]
-    public void GetAvailablePlanStates_Approved_CanOnlyBeReopenedOrArchived()
-    {
-        PlanStates.GetAvailablePlanStates(PlanState.APPROVED, requiresApproval: true, hasErrors: true)
-            .Should().Equal(PlanState.DESIGN, PlanState.APPROVED, PlanState.DELETED);
-    }
-
-    [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, true)]
-    public void GetAvailablePlanStates_InApproval_OffersApprovedOnlyWithAllApprovals(bool allApproved, bool offered)
-    {
-        PlanStates.GetAvailablePlanStates(PlanState.APPROVAL, requiresApproval: true, hasErrors: false, allApproved)
-            .Contains(PlanState.APPROVED).Should().Be(offered);
     }
 }

@@ -8,7 +8,7 @@ using MSPChallenge_Client_Browser.Services;
 
 namespace MSPChallenge.Tests.UnitTests;
 
-public class KpiWidgetFilterTests : TestContext
+public class KpiWidgetFilterTests : BunitContext
 {
     private sealed class StubHttpMessageHandler : HttpMessageHandler
     {
@@ -44,7 +44,7 @@ public class KpiWidgetFilterTests : TestContext
             "MEL");
 
     private IRenderedComponent<KpiWidget> RenderWidget(KpiCategoryState category, KpiWidgetInstance? instance = null) =>
-        RenderComponent<KpiWidget>(p => p
+        Render<KpiWidget>(p => p
             .Add(w => w.Category, category)
             .Add(w => w.Instance, instance ?? new KpiWidgetInstance(category.CategoryKey)));
 

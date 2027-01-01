@@ -367,8 +367,7 @@ public partial class PlanDetails : GameComponentBase, IDisposable
         // the edited layer ID to know which overlay to read, and the set of
         // world-state features the player deleted in this edit session.
         PlanDetailsSaveInstance.SetMapModule(Map?.MapJSModule);
-        PlanDetailsSaveInstance.SetGeometryEditedLayerId(PlanLayersInstance.GeometryEditedLayerId);
-        PlanDetailsSaveInstance.SetDeletedWorldStateIds(PlanLayersInstance.DeletedWorldStateIds);
+        PlanDetailsSaveInstance.SetGeometryEdits(PlanLayersInstance.GeometryEdits);
 
         var success = await PlanDetailsSaveInstance.SavePlanAsync();
 
@@ -444,6 +443,7 @@ public partial class PlanDetails : GameComponentBase, IDisposable
                     coords = g.Coordinates.Select(c => new[] { c[0], c[1] }).ToArray(),
                     isNew = string.IsNullOrEmpty(g.PersistentId) || g.Id == g.PersistentId,
                     mspType = g.TypeIndex,
+                    types = g.Types,
                     country = g.Country
                 })
                 .ToList();

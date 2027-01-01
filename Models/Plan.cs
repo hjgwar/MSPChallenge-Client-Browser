@@ -45,8 +45,10 @@ public sealed record PlanGeometryItem(
     /// <summary>Owning country of the geometry as sent by the server; 0 when absent.</summary>
     int    Country      = 0,
     /// <summary>Every type of a multi-type geometry; <see cref="TypeIndex"/> is used when absent.</summary>
-    IReadOnlyList<int>? TypeIndices = null);
-
+    IReadOnlyList<int>? TypeIndices = null)
+{
+    public string Types => GeometryTypes.Format(TypeIndices is { Count: > 0 } ? TypeIndices : [TypeIndex]);
+}
 
 public sealed record PlanRestrictionIssue(
         string  Severity,

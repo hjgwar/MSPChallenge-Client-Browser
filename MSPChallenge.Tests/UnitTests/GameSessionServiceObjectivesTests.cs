@@ -58,9 +58,8 @@ public class GameSessionServiceObjectivesTests
     [Fact]
     public void ApplyGameLatest_IsAppendOnlyDelta_AcrossMultipleMessages()
     {
-        // Unlike the full-snapshot "plan" array, "objectives" only ever sends new/changed
-        // entries — an objective added in an earlier message must still be present after a
-        // later message that doesn't mention it at all.
+        // "objectives" only ever sends new/changed entries — an objective added in an earlier
+        // message must still be present after a later message that doesn't mention it at all.
         var state = CreateTestState();
 
         state.ApplyGameLatest(JsonDocument.Parse("""

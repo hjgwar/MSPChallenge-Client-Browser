@@ -1,64 +1,55 @@
 using FluentAssertions;
+using MSPChallenge_Client_Browser.Models;
+using MSPChallenge_Client_Browser.Utils.PlanCalculations;
 using Xunit;
+using PlanState = MSPChallenge_Client_Browser.Models.PlanState;
 
 namespace MSPChallenge.Tests.UnitTests;
 
-/// <summary>
-/// Unit tests for plan state transitions and validation.
-/// NOTE: PlanStateTransitions service not yet extracted - logic is currently in UI components.
-/// These tests are currently skipped until the service is created.
-/// </summary>
+/// <summary>Tests for which states a plan can be moved to (PlanStates.GetAvailablePlanStates).</summary>
 public class PlanStateTransitionTests
 {
-    [Theory(Skip = "PlanStateTransitions service not yet extracted from UI components")]
-    [InlineData("DESIGN", false, false, new[] { "DESIGN", "CONSULTATION", "APPROVAL", "APPROVED", "DELETED" })]
-    [InlineData("CONSULTATION", false, false, new[] { "DESIGN", "CONSULTATION", "APPROVAL", "APPROVED", "DELETED" })]
-    [InlineData("APPROVAL", false, false, new[] { "DESIGN", "CONSULTATION", "APPROVAL", "APPROVED", "DELETED" })]
-    [InlineData("APPROVED", false, false, new[] { "DESIGN", "CONSULTATION", "APPROVAL", "APPROVED", "DELETED" })]
-    [InlineData("IMPLEMENTED", false, false, new string[] { })]
-    public void GetAvailablePlanStates_ForGivenState_ReturnsValidTransitions(
-        string currentState, bool requiresApproval, bool hasErrors, string[] expectedStates)
+    [Theory]
+    [InlineData(PlanState.DESIGN)]
+    [InlineData(PlanState.CONSULTATION)]
+    [InlineData(PlanState.APPROVAL)]
+    public void GetAvailablePlanStates_OpenPlan_OffersApprovedOnlyWhenNoApprovalIsRequired(PlanState current)
     {
-        // TODO: Extract state transition logic to a testable service
-        // Act
-        // var result = PlanStateTransitions.GetAvailablePlanStates(currentState, requiresApproval, hasErrors);
-
-        // Assert
-        // result.Should().BeEquivalentTo(expectedStates,
-        //     $"state '{currentState}' should allow transitions to: {string.Join(", ", expectedStates)}");
+        PlanStates.GetAvailablePlanStates(current, requiresApproval: false, hasErrors: false)
+            .Should().Equal(PlanState.DESIGN, PlanState.CONSULTATION, PlanState.APPROVED, PlanState.DELETED);
+        PlanStates.GetAvailablePlanStates(current, requiresApproval: true, hasErrors: false)
+            .Should().Equal(PlanState.DESIGN, PlanState.CONSULTATION, PlanState.APPROVAL, PlanState.DELETED);
     }
 
-
-    [Theory(Skip = "PlanStateTransitions service not yet extracted from UI components")]
-    [InlineData(true, new[] { "DESIGN", "CONSULTATION", "APPROVAL", "DELETED" })]
-    [InlineData(false, new[] { "DESIGN", "CONSULTATION", "APPROVAL", "APPROVED", "DELETED" })]
-    public void GetAvailablePlanStates_RespectsRequiresApproval(
-        bool requiresApproval, string[] expectedStates)
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public void GetAvailablePlanStates_InApproval_OffersApprovedOnlyWithAllApprovals(bool allApproved, bool offered)
     {
-        // Act
-        // var result = PlanStateTransitions.GetAvailablePlanStates("DESIGN", requiresApproval, false);
-
-        // Assert
-        // result.Should().BeEquivalentTo(expectedStates);
+        PlanStates.GetAvailablePlanStates(PlanState.APPROVAL, requiresApproval: true, hasErrors: false, allApproved)
+            .Contains(PlanState.APPROVED).Should().Be(offered);
     }
 
-    [Fact(Skip = "PlanStateTransitions service not yet extracted from UI components")]
-    public void GetAvailablePlanStates_WhenPlanHasErrors_ReturnsDesignAndDeletedOnly()
+    [Fact]
+    public void GetAvailablePlanStates_PlanWithErrors_CanOnlyBeDesignOrArchived()
     {
-        // Act
-        // var result = PlanStateTransitions.GetAvailablePlanStates("CONSULTATION", false, true);
-
-        // Assert
-        // result.Should().BeEquivalentTo(new[] { "DESIGN", "DELETED" });
+        PlanStates.GetAvailablePlanStates(PlanState.CONSULTATION, requiresApproval: false, hasErrors: true)
+            .Should().Equal(PlanState.DESIGN, PlanState.DELETED);
     }
 
-    [Fact(Skip = "PlanStateTransitions service not yet extracted from UI components")]
-    public void GetAvailablePlanStates_ForDeletedState_ReturnsOnlyDesign()
+    [Fact]
+    public void GetAvailablePlanStates_Approved_CanOnlyBeReopenedOrArchived()
     {
-        // Act
-        // var result = PlanStateTransitions.GetAvailablePlanStates("DELETED", false, false);
+        PlanStates.GetAvailablePlanStates(PlanState.APPROVED, requiresApproval: true, hasErrors: true)
+            .Should().Equal(PlanState.DESIGN, PlanState.APPROVED, PlanState.DELETED);
+    }
 
-        // Assert
-        // result.Should().ContainSingle().Which.Should().Be("DESIGN");
+    [Fact]
+    public void GetAvailablePlanStates_ImplementedOrArchived_IsLimited()
+    {
+        PlanStates.GetAvailablePlanStates(PlanState.IMPLEMENTED, requiresApproval: false, hasErrors: false)
+            .Should().BeEmpty();
+        PlanStates.GetAvailablePlanStates(PlanState.DELETED, requiresApproval: false, hasErrors: false)
+            .Should().Equal(PlanState.DESIGN);
     }
 }

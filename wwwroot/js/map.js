@@ -54,6 +54,8 @@ export function initMap(elementId) {
         target: elementId,
         controls: [],
         layers: [],
+        // A click may move the mouse a few pixels; without this it drags (and moves geometry) instead.
+        moveTolerance: 5,
         view: new ol.View({
             projection: 'EPSG:3035',
             // Neutral centre of the EPSG:3035 suggested extent.
@@ -114,7 +116,7 @@ export function addVectorLayer(layerId, geometriesJson, geoType, typeColors, vis
             ? String(g.data[labelKey] ?? '')
             : '';
 
-        features.push(new ol.Feature({ geometry: olGeom, mspId: g.id, mspType: (parseInt(g.type, 10) || 0), mspLabel: labelVal, mspData: g.data ?? {} }));
+        features.push(new ol.Feature({ geometry: olGeom, mspId: g.id, mspType: (parseInt(g.type, 10) || 0), mspTypes: String(g.type ?? 0), mspLabel: labelVal, mspData: g.data ?? {} }));
     }
 
     // Register the (possibly empty) layer even when the base dataset has no features yet — e.g.
@@ -124,6 +126,9 @@ export function addVectorLayer(layerId, geometriesJson, geoType, typeColors, vis
 
     const styleFunction = (feature, resolution) => {
         if (feature.get('_projHidden')) return null;
+        if (_drawTargetLayerId !== null && layerId !== _drawTargetLayerId && _planLayerIds.includes(layerId)) {
+            return otherLayerBaseStyle;
+        }
         const idx = feature.get('mspType') ?? 0;
         const hex = colors[idx] ?? colors[0] ?? '#3388ff';
         const energyLabel = resolution < ENERGY_LABEL_MAX_RESOLUTION
@@ -416,12 +421,16 @@ export function registerClickHandler(dotNetRef) {
     if (_clickHandler) map.un('singleclick', _clickHandler);
 
     _clickHandler = (evt) => {
+        // While the geometry tool is open, map clicks belong to selecting and drawing.
+        if (_drawTargetLayerId !== null) return;
+
         let topLayerId = null;
         let topProps   = null;
         let topZIndex  = -Infinity;
 
         // Iterate all vector features at this pixel; track the one on the topmost layer
         map.forEachFeatureAtPixel(evt.pixel, (feature, layer) => {
+            if (!layer) return; // OpenLayers' own overlays have no layer
             if (feature.get('_isBadge') && !feature.get('_isRestrictionBadge')) return; // decorative icons — not clickable
             const z = layer.getZIndex() ?? 0;
             if (z > topZIndex) {
@@ -630,13 +639,46 @@ const planOverlayStyle = new ol.style.Style({
     })
 });
 
-const worldStateUnmodifiedStyle = new ol.style.Style({
+const hiddenStyle = new ol.style.Style({
     fill:   new ol.style.Fill({ color: 'rgba(0, 0, 0, 0)' }),
     stroke: new ol.style.Stroke({ color: 'rgba(0, 0, 0, 0)', width: 0 }),
     image:  new ol.style.Circle({
         radius: 0,
         fill:   new ol.style.Fill({ color: 'rgba(0, 0, 0, 0)' }),
         stroke: new ol.style.Stroke({ color: 'rgba(0, 0, 0, 0)', width: 0 })
+    })
+});
+
+// Existing geometry of the layer being edited: an outline that leaves the base layer's type colour visible.
+const editableExistingStyle = new ol.style.Style({
+    fill:   new ol.style.Fill({ color: 'rgba(255, 215, 0, 0.05)' }),
+    stroke: new ol.style.Stroke({ color: 'rgba(255, 215, 0, 0.55)', width: 5 }),
+    image:  new ol.style.Circle({
+        radius: 9,
+        fill:   new ol.style.Fill({ color: 'rgba(255, 215, 0, 0.05)' }),
+        stroke: new ol.style.Stroke({ color: '#FFD700', width: 2 })
+    })
+});
+
+// Existing geometry of the plan's other layers while a layer is being edited (used by their base layers).
+const otherLayerBaseStyle = new ol.style.Style({
+    fill:   new ol.style.Fill({ color: 'rgba(108, 117, 125, 0.25)' }),
+    stroke: new ol.style.Stroke({ color: '#6c757d', width: 1.5 }),
+    image:  new ol.style.Circle({
+        radius: 5,
+        fill:   new ol.style.Fill({ color: 'rgba(173, 181, 189, 0.85)' }),
+        stroke: new ol.style.Stroke({ color: '#495057', width: 1 })
+    })
+});
+
+// The plan's changes to layers other than the one being edited.
+const otherLayerStyle = new ol.style.Style({
+    fill:   new ol.style.Fill({ color: 'rgba(108, 117, 125, 0.25)' }),
+    stroke: new ol.style.Stroke({ color: '#6c757d', width: 2.5 }),
+    image:  new ol.style.Circle({
+        radius: 7,
+        fill:   new ol.style.Fill({ color: 'rgba(173, 181, 189, 0.85)' }),
+        stroke: new ol.style.Stroke({ color: '#495057', width: 2 })
     })
 });
 
@@ -649,6 +691,19 @@ const deletionHighlightStyle = new ol.style.Style({
         stroke: new ol.style.Stroke({ color: '#dc3545', width: 2, lineDash: [4, 3] })
     })
 });
+
+/** Style of every overlay feature without a style of its own (badges have one). */
+function planFeatureStyle(feature) {
+    const otherLayer = _drawTargetLayerId !== null && feature.get('mspOriginalLayerId') !== _drawTargetLayerId;
+    const deleted = feature.get('_isMarkedForDeletion');
+
+    // Unchanged existing geometry is drawn by its base layer.
+    if (feature.get('_worldStateId') && !feature.get('_worldStateModified') && !deleted) {
+        return _drawTargetLayerId !== null && !otherLayer ? editableExistingStyle : hiddenStyle;
+    }
+    if (otherLayer) return otherLayerStyle;
+    return deleted ? deletionHighlightStyle : planOverlayStyle;
+}
 
 /** Creates an ol.style.Icon of a green circle with a white plus sign. */
 function createPlusBadgeIcon() {
@@ -816,7 +871,7 @@ export function showPlanGeometry(layersJson) {
                 olGeom = new ol.geom.Point(coordSet[0]);
             }
             const planFeatId = geo.id || ('plan_' + features.length + '_' + Math.random().toString(36).slice(2));
-            const planFeat = new ol.Feature({ geometry: olGeom, mspOriginalLayerId: layer.originalLayerId, mspType: (geo.mspType ?? 0), mspCountry: (geo.country ?? 0), mspId: planFeatId });
+            const planFeat = new ol.Feature({ geometry: olGeom, mspOriginalLayerId: layer.originalLayerId, mspType: (geo.mspType ?? 0), mspTypes: geo.types ?? String(geo.mspType ?? 0), mspCountry: (geo.country ?? 0), mspId: planFeatId });
             planFeat.setId(planFeatId);
             features.push(planFeat);
 
@@ -883,14 +938,14 @@ export function showPlanGeometry(layersJson) {
                     deletedGeomFeature.set('mspId', persistentId);
                     deletedGeomFeature.set('mspOriginalLayerId', layer.originalLayerId);
                     const baseType = baseFeature.get('mspType') ?? 0;
-                    deletedGeomFeature.set('mspType', baseType);
+                    const baseTypes = baseFeature.get('mspTypes') ?? String(baseType);
+                    setFeatureTypes(deletedGeomFeature, baseTypes);
                     deletedGeomFeature.set('_worldStateId', String(persistentId));
                     deletedGeomFeature.set('_isMarkedForDeletion', true);
                     // Set original state fields so downstream logic recognizes this as an unmodified world-state feature
                     const origCoords = geometryToCoords(geom).map(c => [...c]);
                     deletedGeomFeature.set('_worldStateOrigCoords', origCoords);
-                    deletedGeomFeature.set('_worldStateOrigType', baseType);
-                    deletedGeomFeature.setStyle(deletionHighlightStyle);
+                    deletedGeomFeature.set('_worldStateOrigTypes', baseTypes);
                     features.push(deletedGeomFeature);
 
                     // Minus badge placed at the geometry's bounding-box centre
@@ -903,9 +958,27 @@ export function showPlanGeometry(layersJson) {
         }
     }
 
+    createPlanOverlay(features);
+}
+
+/** Badges are separate features, so they're moved along whenever their feature's geometry changes. */
+function createPlanOverlay(features) {
+    const source = new ol.source.Vector({ features });
+    source.on('changefeature', ({ feature }) => {
+        if (feature.get('_isBadge')) return;
+        const id = String(feature.getId() ?? feature.get('mspId'));
+        const center = ol.extent.getCenter(feature.getGeometry().getExtent());
+        for (const badge of source.getFeatures()) {
+            // Restriction badges mark the place of an overlap, not the feature.
+            if (String(badge.get('_badgeForFeature')) !== id || badge.get('_isRestrictionBadge')) continue;
+            const [x, y] = badge.getGeometry().getCoordinates();
+            if (x !== center[0] || y !== center[1]) badge.getGeometry().setCoordinates(center);
+        }
+    });
+
     const overlayLayer = new ol.layer.Vector({
-        source: new ol.source.Vector({ features }),
-        style:  feature => feature.getStyle() ?? planOverlayStyle,
+        source,
+        style:  planFeatureStyle,
         zIndex: 99999
     });
 
@@ -921,10 +994,17 @@ export function clearPlanOverlay() {
 
 let _drawDotNetRef    = null;
 let _drawTargetLayerId = null;
+let _planLayerIds     = [];
 let _drawModify       = null;
 let _drawDraw         = null;
 let _drawSelect       = null;
+let _editableListeners = [];
 let _modifyStartCoords = {};
+let _selectionDrag    = null;
+let _pausedDragZooms  = [];
+
+const SELECT_REACH_PX = 10; // Modify's default reach
+const HOLD_TO_BOX_MS  = 300;
 
 function getPlanOverlaySource() {
     const layer = vectorLayers[PLAN_OVERLAY_ID];
@@ -934,15 +1014,7 @@ function getPlanOverlaySource() {
 // Ensures the plan overlay layer exists (creates an empty one if needed).
 // Call this before any geometry drawing/editing operation.
 function ensurePlanOverlay() {
-    if (!vectorLayers[PLAN_OVERLAY_ID]) {
-        const overlayLayer = new ol.layer.Vector({
-            source: new ol.source.Vector({ features: [] }),
-            style:  feature => feature.getStyle() ?? planOverlayStyle,
-            zIndex: 99999
-        });
-        map.addLayer(overlayLayer);
-        vectorLayers[PLAN_OVERLAY_ID] = overlayLayer;
-    }
+    if (!vectorLayers[PLAN_OVERLAY_ID]) createPlanOverlay([]);
     return vectorLayers[PLAN_OVERLAY_ID].getSource();
 }
 
@@ -952,6 +1024,12 @@ function getPlanOverlayFeatureById(featureId) {
     const byId = source.getFeatureById(featureId);
     if (byId) return byId;
     return source.getFeatures().find(f => f.get('mspId') === featureId) ?? null;
+}
+
+/** Types are a comma-separated list as the server writes them; `mspType` keeps the first for display. */
+function setFeatureTypes(feature, types) {
+    feature.set('mspType', parseInt(types, 10) || 0);
+    feature.set('mspTypes', String(types));
 }
 
 function geometryToCoords(geom) {
@@ -974,26 +1052,211 @@ function olDrawType(geoType) {
     return 'Point';
 }
 
+function describeSelection() {
+    const source = getPlanOverlaySource();
+    if (!_drawSelect || !source) return [];
+    return _drawSelect.getFeatures().getArray()
+        .filter(f => source.hasFeature(f))
+        .map(f => ({
+            featureId:    String(f.get('mspId')),
+            types:        f.get('mspTypes') ?? '0',
+            country:      f.get('mspCountry') ?? 0,
+            coords:       geometryToCoords(f.getGeometry()).map(c => [...c]),
+            worldStateId: f.get('_worldStateId') ?? null,
+        }));
+}
+
+function reportSelection() {
+    _drawDotNetRef?.invokeMethodAsync('OnGeometrySelected', JSON.stringify(describeSelection()));
+}
+
+export function getGeometrySelection() {
+    return describeSelection();
+}
+
+export function clearGeometrySelection() {
+    _drawSelect?.getFeatures().clear();
+}
+
+/** Reports the features among these that actually moved, as one change. */
+function reportMoves(features) {
+    const moves = [];
+    for (const f of features) {
+        const id = f.get('mspId');
+        const oldCoords = _modifyStartCoords[id];
+        if (!id || !oldCoords) continue;
+        const newCoords = geometryToCoords(f.getGeometry()).map(c => [...c]);
+        if (_coordsEqual(oldCoords, newCoords)) continue;
+
+        const worldStateId = f.get('_worldStateId');
+        if (worldStateId) _refreshWorldStateModified(f);
+        moves.push({ featureId: id, worldStateId: worldStateId ?? null, oldCoords, newCoords });
+    }
+    _modifyStartCoords = {};
+    if (moves.length > 0) _drawDotNetRef?.invokeMethodAsync('OnGeometriesModified', JSON.stringify(moves));
+}
+
+/**
+ * Press and hold on empty map, then drag, to box-select; an immediate drag still pans.
+ * With several features selected, dragging one of them moves them all.
+ */
+function createSelectionDrag(source, layerId) {
+    let holdTimer = null;
+    let box = null;
+    let group = null;
+    let start = null;
+
+    const selected = () => _drawSelect.getFeatures();
+    const candidates = () => source.getFeatures()
+        .filter(f => !f.get('_isBadge') && f.get('mspOriginalLayerId') === layerId);
+    const isNear = (f, pixel) => {
+        const closest = map.getPixelFromCoordinate(f.getGeometry().getClosestPoint(map.getCoordinateFromPixel(pixel)));
+        return Math.hypot(closest[0] - pixel[0], closest[1] - pixel[1]) <= SELECT_REACH_PX;
+    };
+
+    const cancel = () => {
+        clearTimeout(holdTimer);
+        holdTimer = null;
+        box?.remove();
+        box = null;
+        group = null;
+    };
+
+    const armBox = () => {
+        holdTimer = null;
+        box = document.createElement('div');
+        box.style.cssText = 'position:absolute;box-sizing:border-box;pointer-events:none;'
+            + 'border:1.5px dashed #ff6b00;background:rgba(255,165,0,0.12)';
+        drawBox(start.pixel);
+        map.getViewport().appendChild(box);
+    };
+
+    const drawBox = pixel => {
+        box.style.left   = `${Math.min(start.pixel[0], pixel[0])}px`;
+        box.style.top    = `${Math.min(start.pixel[1], pixel[1])}px`;
+        // Never smaller than a dot, so it shows as soon as the hold registers.
+        box.style.width  = `${Math.max(8, Math.abs(pixel[0] - start.pixel[0]))}px`;
+        box.style.height = `${Math.max(8, Math.abs(pixel[1] - start.pixel[1]))}px`;
+    };
+
+    const selectInBox = coordinate => {
+        const extent = ol.extent.boundingExtent([start.coordinate, coordinate]);
+        const wanted = new Set(start.kept);
+        for (const f of candidates()) {
+            if (geometryToCoords(f.getGeometry()).some(c => ol.extent.containsCoordinate(extent, c))) wanted.add(f);
+        }
+        for (const f of [...selected().getArray()]) if (!wanted.has(f)) selected().remove(f);
+        for (const f of wanted) if (!selected().getArray().includes(f)) selected().push(f);
+    };
+
+    const onDown = evt => {
+        const { isPrimary, button, shiftKey } = evt.originalEvent;
+        cancel();
+        if (!isPrimary || button !== 0) return true;
+
+        const near = candidates().filter(f => isNear(f, evt.pixel));
+        const current = selected().getArray();
+        if (near.length === 0) {
+            start = { pixel: evt.pixel, coordinate: evt.coordinate, kept: shiftKey ? [...current] : [] };
+            holdTimer = setTimeout(armBox, HOLD_TO_BOX_MS);
+            return true;
+        }
+        if (shiftKey || current.length < 2 || !near.some(f => current.includes(f))) return true;
+
+        group = {
+            from: evt.coordinate,
+            items: current.filter(f => !f.get('_isMarkedForDeletion'))
+                .map(feature => ({ feature, coords: geometryToCoords(feature.getGeometry()).map(c => [...c]) })),
+        };
+        return false; // keeps the press from panning or reshaping
+    };
+
+    return new ol.interaction.Interaction({
+        handleEvent: evt => {
+            if (evt.type === 'pointerdown') return onDown(evt);
+
+            if (evt.type === 'pointerdrag') {
+                if (group) {
+                    const dx = evt.coordinate[0] - group.from[0];
+                    const dy = evt.coordinate[1] - group.from[1];
+                    for (const { feature, coords } of group.items) {
+                        _modifyStartCoords[feature.get('mspId')] = coords;
+                        setGeometryFromCoords(feature.getGeometry(), coords.map(c => [c[0] + dx, c[1] + dy]));
+                    }
+                    return false;
+                }
+                if (box) {
+                    drawBox(evt.pixel);
+                    selectInBox(evt.coordinate);
+                    return false;
+                }
+                cancel(); // moved before the hold registered: a normal pan
+            } else if (evt.type === 'pointerup') {
+                if (group) reportMoves(group.items.map(item => item.feature));
+                if (box) reportSelection();
+                cancel();
+            }
+            return true;
+        },
+    });
+}
+
+const preventContextMenu = evt => evt.preventDefault();
+
 export function stopGeometryEditing() {
+    if (_selectionDrag) {
+        // Any pending hold or half-drawn box goes with it.
+        _selectionDrag.handleEvent({ type: 'pointerup' });
+        map.removeInteraction(_selectionDrag);
+        map.getViewport().removeEventListener('contextmenu', preventContextMenu);
+        map.getViewport().style.touchAction = '';
+        _selectionDrag = null;
+    }
+    _pausedDragZooms.forEach(i => i.setActive(true));
+    _pausedDragZooms = [];
     if (_drawModify) { map.removeInteraction(_drawModify); _drawModify = null; }
     if (_drawDraw)   { map.removeInteraction(_drawDraw);   _drawDraw   = null; }
     if (_drawSelect) { map.removeInteraction(_drawSelect); _drawSelect = null; }
+    _editableListeners.forEach(key => ol.Observable.unByKey(key));
+    _editableListeners = [];
     _modifyStartCoords = {};
     _drawDotNetRef     = null;
     _drawTargetLayerId = null;
+    redrawPlanGeometry();
 }
 
-export function startGeometryEdit(targetLayerId, dotNetRef) {
+/** Restyles everything whose look depends on which layer is being edited. */
+function redrawPlanGeometry() {
+    for (const layerId of [..._planLayerIds, PLAN_OVERLAY_ID]) vectorLayers[layerId]?.changed();
+}
+
+/**
+ * The overlay features of one layer, kept up to date. Modify has no filter option (it silently ignores
+ * one), so this is what stops other layers' geometry from being dragged.
+ */
+function editableFeatures(source, layerId) {
+    const isEditable = f => !f.get('_isBadge') && f.get('mspOriginalLayerId') === layerId;
+    const features = new ol.Collection(source.getFeatures().filter(isEditable));
+    _editableListeners = [
+        source.on('addfeature', evt => { if (isEditable(evt.feature)) features.push(evt.feature); }),
+        source.on('removefeature', evt => { features.remove(evt.feature); }),
+    ];
+    return features;
+}
+
+export function startGeometryEdit(targetLayerId, dotNetRef, planLayerIds = []) {
     stopGeometryEditing();
     _drawDotNetRef     = dotNetRef;
     _drawTargetLayerId = targetLayerId;
+    _planLayerIds      = planLayerIds;
     const source = ensurePlanOverlay();
     if (!map) return;
+    redrawPlanGeometry();
+    _dotNetRef?.invokeMethodAsync('ClosePopup');
 
     // Restrict editing to features belonging to this layer only.
     _drawModify = new ol.interaction.Modify({
-        source:          source,
-        filter:          f => !f.get('_isBadge') && f.get('mspOriginalLayerId') === targetLayerId,
+        features:        editableFeatures(source, targetLayerId),
         deleteCondition: () => false,
     });
 
@@ -1004,30 +1267,8 @@ export function startGeometryEdit(targetLayerId, dotNetRef) {
         }
     });
 
-    _drawModify.on('modifyend', evt => {
-        for (const f of evt.features.getArray()) {
-            const id = f.get('mspId');
-            if (!id) continue;
-            const oldCoords = _modifyStartCoords[id];
-            delete _modifyStartCoords[id];
-            if (!oldCoords) continue;
-            const newCoords = geometryToCoords(f.getGeometry()).map(c => [...c]);
-            
-            // If this is a world-state feature, check if it's been modified
-            const worldStateId = f.get('_worldStateId');
-            if (worldStateId && !f.get('_worldStateModified')) {
-                const origCoords = f.get('_worldStateOrigCoords');
-                if (origCoords && !_coordsEqual(origCoords, newCoords)) {
-                    // Feature was modified - switch to gold style
-                    f.set('_worldStateModified', true);
-                    f.setStyle(null); // Use default planOverlayStyle (gold)
-                }
-            }
-            
-            _drawDotNetRef?.invokeMethodAsync('OnGeometryModified',
-                JSON.stringify({ featureId: id, worldStateId: worldStateId ?? null, oldCoords, newCoords }));
-        }
-    });
+    // The event carries every editable feature, not only the dragged one.
+    _drawModify.on('modifyend', evt => reportMoves(evt.features.getArray()));
 
     map.addInteraction(_drawModify);
 
@@ -1045,34 +1286,34 @@ export function startGeometryEdit(targetLayerId, dotNetRef) {
         filter:    f => !f.get('_isBadge') && f.get('mspOriginalLayerId') === targetLayerId,
         layers:    [vectorLayers[PLAN_OVERLAY_ID]],
         style:     selectedStyle,
+        // Whatever shows a drag handle can also be selected. Shift-click adds or removes.
+        hitTolerance: SELECT_REACH_PX,
     });
 
-    _drawSelect.on('select', evt => {
-        if (evt.selected.length > 0) {
-            const f      = evt.selected[0];
-            const coords = geometryToCoords(f.getGeometry()).map(c => [...c]);
-            _drawDotNetRef?.invokeMethodAsync('OnGeometrySelected', JSON.stringify({
-                featureId: f.get('mspId'), typeIndex: f.get('mspType') ?? 0, coords,
-                country: f.get('mspCountry') ?? 0,
-                worldStateId: f.get('_worldStateId') ?? null,
-            }));
-        } else {
-            _drawDotNetRef?.invokeMethodAsync('OnGeometrySelected',
-                JSON.stringify({ featureId: null }));
-        }
-        // Deselecting restores the style the feature had when it was selected, which may be outdated.
-        evt.deselected.forEach(_refreshWorldStateStyle);
-    });
+    _drawSelect.on('select', reportSelection);
 
     map.addInteraction(_drawSelect);
+
+    // Added last, so it sees each press before panning and Modify do.
+    _selectionDrag = createSelectionDrag(source, targetLayerId);
+    map.addInteraction(_selectionDrag);
+    map.getViewport().addEventListener('contextmenu', preventContextMenu); // long press on touch
+    map.getViewport().style.touchAction = 'none'; // or the browser cancels a touch drag to scroll
+    // Shift adds to the selection here, so it mustn't also zoom.
+    _pausedDragZooms = map.getInteractions().getArray()
+        .filter(i => i instanceof ol.interaction.DragZoom && i.getActive());
+    _pausedDragZooms.forEach(i => i.setActive(false));
 }
 
-export function startGeometryCreate(targetLayerId, geoType, typeIndex, dotNetRef, country) {
+export function startGeometryCreate(targetLayerId, geoType, types, dotNetRef, country, planLayerIds = []) {
     stopGeometryEditing();
     _drawDotNetRef     = dotNetRef;
     _drawTargetLayerId = targetLayerId;
+    _planLayerIds      = planLayerIds;
     const source = ensurePlanOverlay();
     if (!map) return;
+    redrawPlanGeometry();
+    _dotNetRef?.invokeMethodAsync('ClosePopup');
 
     _drawDraw = new ol.interaction.Draw({
         source, type: olDrawType(geoType),
@@ -1083,12 +1324,12 @@ export function startGeometryCreate(targetLayerId, geoType, typeIndex, dotNetRef
         const tempId = 'new_' + Date.now() + '_' + Math.random().toString(36).slice(2);
         f.set('mspId', tempId);
         f.set('mspOriginalLayerId', targetLayerId);
-        f.set('mspType', typeIndex);
+        setFeatureTypes(f, types);
         f.set('mspCountry', country);
         f.setId(tempId);
         const coords = geometryToCoords(f.getGeometry()).map(c => [...c]);
         _drawDotNetRef?.invokeMethodAsync('OnGeometryCreated', JSON.stringify({
-            tempId, originalLayerId: targetLayerId, typeIndex, geoType, coords, country,
+            tempId, originalLayerId: targetLayerId, types, geoType, coords, country,
         }));
     });
 
@@ -1099,14 +1340,15 @@ export function setFeatureCoords(featureId, coords) {
     const f = getPlanOverlayFeatureById(featureId);
     if (!f) return;
     setGeometryFromCoords(f.getGeometry(), coords);
+    _refreshWorldStateModified(f);
     getPlanOverlaySource()?.changed();
 }
 
-export function setFeatureType(featureId, typeIndex) {
+export function setFeatureType(featureId, types) {
     const f = getPlanOverlayFeatureById(featureId);
     if (!f) return;
-    f.set('mspType', typeIndex);
-    _refreshWorldStateStyle(f);
+    setFeatureTypes(f, types);
+    _refreshWorldStateModified(f);
     getPlanOverlaySource()?.changed();
 }
 
@@ -1114,41 +1356,38 @@ export function setFeatureCountry(featureId, country) {
     const f = getPlanOverlayFeatureById(featureId);
     if (!f) return;
     f.set('mspCountry', country);
-    _refreshWorldStateStyle(f);
+    _refreshWorldStateModified(f);
     getPlanOverlaySource()?.changed();
 }
 
 function _isWorldStateModified(f) {
     const origCoords = f.get('_worldStateOrigCoords');
-    const origType = f.get('_worldStateOrigType');
+    const origTypes = f.get('_worldStateOrigTypes');
     const origCountry = f.get('_worldStateOrigCountry');
     return (origCoords && !_coordsEqual(origCoords, geometryToCoords(f.getGeometry())))
-        || (origType !== undefined && f.get('mspType') !== origType)
+        || (origTypes !== undefined && f.get('mspTypes') !== origTypes)
         || (origCountry !== undefined && f.get('mspCountry') !== origCountry);
 }
 
-// Unchanged world-state features are transparent (the base layer shows them); changed ones must be visible.
-function _refreshWorldStateStyle(f) {
+function _refreshWorldStateModified(f) {
     if (!f.get('_worldStateId') || f.get('_isMarkedForDeletion')) return;
-    const modified = _isWorldStateModified(f);
-    f.set('_worldStateModified', !!modified);
-    // A selected feature keeps its highlight; this runs again when it's deselected.
-    if (_drawSelect?.getFeatures().getArray().includes(f)) return;
-    f.setStyle(modified ? null : worldStateUnmodifiedStyle);
+    f.set('_worldStateModified', !!_isWorldStateModified(f));
 }
 
 export function removeFeatureFromOverlay(featureId) {
     const source = getPlanOverlaySource();
     if (!source) return;
     const f = getPlanOverlayFeatureById(featureId);
-    if (f) source.removeFeature(f);
+    if (!f) return;
+    _drawSelect?.getFeatures().remove(f);
+    source.removeFeature(f);
 }
 
 export function addFeatureToOverlay(featureJson) {
     const source = getPlanOverlaySource();
     if (!source) return;
     const data = JSON.parse(featureJson);
-    const { featureId, originalLayerId, typeIndex, geoType, coords } = data;
+    const { featureId, originalLayerId, types, geoType, coords } = data;
     const gt = (geoType || '').toLowerCase();
     let olGeom;
     if      (gt === 'polygon' || gt === 'polygons') olGeom = new ol.geom.Polygon([coords]);
@@ -1157,7 +1396,7 @@ export function addFeatureToOverlay(featureJson) {
     const f = new ol.Feature({ geometry: olGeom });
     f.set('mspId', featureId);
     f.set('mspOriginalLayerId', originalLayerId);
-    f.set('mspType', typeIndex ?? 0);
+    setFeatureTypes(f, types ?? '0');
     f.set('mspCountry', data.country ?? 0);
     if (data.worldStateId) {
         f.set('_worldStateId', data.worldStateId);
@@ -1226,9 +1465,8 @@ export function getFeatureModifiedStatus(featureId) {
     if (feature.get('_worldStateModified') === true) return true;
     
     // Also check if type or owner was modified
-    const origType = feature.get('_worldStateOrigType');
-    const currentType = feature.get('mspType');
-    if (origType !== undefined && currentType !== origType) return true;
+    const origTypes = feature.get('_worldStateOrigTypes');
+    if (origTypes !== undefined && feature.get('mspTypes') !== origTypes) return true;
 
     const origCountry = feature.get('_worldStateOrigCountry');
     if (origCountry !== undefined && feature.get('mspCountry') !== origCountry) return true;
@@ -1248,45 +1486,27 @@ export function markFeatureAsDeleted(featureId) {
     const feature = getPlanOverlayFeatureById(featureId);
     if (!feature) return;
     
-    // Mark as deleted so it's filtered from save operations
+    // Mark as deleted so it's filtered from save operations; this also styles it as deleted.
     feature.set('_isMarkedForDeletion', true);
-    
-    // Apply red deletion styling
-    feature.setStyle(deletionHighlightStyle);
     
     // Add minus badge
     updateFeatureBadge(featureId, 'minus');
 }
 
 /**
- * Unmark a world-state feature from deletion: restore normal styling.
+ * Unmark a world-state feature from deletion; its style follows from its properties again.
  * The badge should be updated separately via updateFeatureBadge.
  * @param {string} featureId The feature to unmark
  */
 export function unmarkFeatureAsDeleted(featureId) {
-    const feature = getPlanOverlayFeatureById(featureId);
-    if (!feature) return;
-    
-    // Clear deletion flag
-    feature.unset('_isMarkedForDeletion');
-    
-    // Restore appropriate style based on modified status
-    // Check if feature was modified (coords or type changed) before deletion
-    const wasModified = feature.get('_worldStateModified') === true;
-    if (wasModified) {
-        // Modified features get gold overlay style
-        feature.setStyle(null); // null uses layer default planOverlayStyle
-    } else {
-        // Unmodified world-state features should be transparent
-        feature.setStyle(worldStateUnmodifiedStyle);
-    }
+    getPlanOverlayFeatureById(featureId)?.unset('_isMarkedForDeletion');
 }
 
 /**
  * Load world-state (projected) features for a layer into the plan overlay as editable items.
  * Skips features already present in the overlay (plan's own geometry).
  * Each feature gets _worldStateId and _worldStateOrigCoords for change-detection on save.
- * @param {string} featuresJson  JSON array of {id, layerId, geoType, typeIndex, coords, worldStateId}
+ * @param {string} featuresJson  JSON array of {id, layerId, geoType, types, coords, country}
  */
 export function loadWorldStateFeatures(featuresJson) {
     const source = ensurePlanOverlay();
@@ -1303,14 +1523,13 @@ export function loadWorldStateFeatures(featuresJson) {
         const f = new ol.Feature({ geometry: olGeom });
         f.set('mspId',                String(item.id));
         f.set('mspOriginalLayerId',   item.layerId);
-        f.set('mspType',              item.typeIndex ?? 0);
+        setFeatureTypes(f, item.types ?? '0');
         f.set('_worldStateId',        String(item.id));                    // id = worldStateId for base/prior features
         f.set('_worldStateOrigCoords', coords.map(c => [...c]));          // snapshot for change detection
-        f.set('_worldStateOrigType',  item.typeIndex ?? 0);                // original type for change detection
+        f.set('_worldStateOrigTypes', item.types ?? '0');                  // original types for change detection
         f.set('mspCountry',           item.country ?? 0);
         f.set('_worldStateOrigCountry', item.country ?? 0);
         f.set('_worldStateModified',  false);                              // not modified yet
-        f.setStyle(worldStateUnmodifiedStyle);                             // transparent until modified
         f.setId(String(item.id));
         source.addFeature(f);
     }
@@ -1330,7 +1549,7 @@ export function removeUnchangedWorldStateFeatures(layerId) {
         if (!f.get('_worldStateId')) continue; // not a world-state feature
         const origCoords = f.get('_worldStateOrigCoords');
         if (!origCoords || !_isWorldStateModified(f)) toRemove.push(f); // unchanged
-        else _refreshWorldStateStyle(f); // modified — keep in overlay until Accept
+        else _refreshWorldStateModified(f); // modified — keep in overlay until Accept
     }
     for (const f of toRemove) source.removeFeature(f);
 }
@@ -1348,7 +1567,7 @@ function _coordsEqual(a, b) {
 /**
  * Returns JSON array of all plan-overlay features for a layer.
  * Used by AcceptEditAsync to determine geometry changes to save.
- * Each entry: { featureId, typeIndex, worldStateId, originalCoords, coords }
+ * Each entry: { featureId, types, worldStateId, originalCoords, coords, country, originalCountry }
  */
 export function getOverlayFeaturesJson(layerId) {
     const source = getPlanOverlaySource();
@@ -1363,7 +1582,7 @@ export function getOverlayFeaturesJson(layerId) {
         const origCoords = f.get('_worldStateOrigCoords');
         result.push({
             featureId:      String(f.getId() ?? f.get('mspId') ?? ''),
-            typeIndex:      f.get('mspType') ?? 0,
+            types:          f.get('mspTypes') ?? '0',
             worldStateId:   f.get('_worldStateId') ?? null,
             originalCoords: origCoords ? origCoords.map(c => [...c]) : null,
             coords,
@@ -1496,15 +1715,14 @@ export function isFeatureInOriginalState(featureId) {
     if (!worldStateId) return false; // Not a world-state feature
     
     const origCoords = overlayFeature.get('_worldStateOrigCoords');
-    const origType = overlayFeature.get('_worldStateOrigType');
+    const origTypes = overlayFeature.get('_worldStateOrigTypes');
     if (!origCoords) return false;
     
     const currentGeom = overlayFeature.getGeometry();
-    const currentType = overlayFeature.get('mspType');
     if (!currentGeom) return false;
     
     // Check if type and owner match the original
-    if (origType !== undefined && currentType !== origType) {
+    if (origTypes !== undefined && overlayFeature.get('mspTypes') !== origTypes) {
         return false;
     }
     const origCountry = overlayFeature.get('_worldStateOrigCountry');

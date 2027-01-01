@@ -11,7 +11,6 @@ public partial class PlanLayers
     private const int AdminId = 1;
 
     private int _geometryToolNewCountry;
-    private int _geometryToolSelectedCountry;
 
     public bool CanPickCountry => UserSessionService.User.Country.Id == AdminId;
 
@@ -21,10 +20,11 @@ public partial class PlanLayers
             is not ("cable" or "transformer" or "socket" or "sourcepoint" or "sourcepolygon"
                 or "sourcepolygonpoint" or "multitypesourcepolygon");
 
+    /// <summary>-1, which no country has, when the selected geometry differs in owner.</summary>
     public int GeometryToolShownCountry =>
-        _geometryToolSelectedFeatureId is not null && !_geometryToolCreate
-            ? _geometryToolSelectedCountry
-            : _geometryToolNewCountry;
+        GeometrySelectionCount == 0 ? _geometryToolNewCountry
+        : _geometrySelection.All(g => g.Country == _geometrySelection[0].Country) ? _geometrySelection[0].Country
+        : -1;
 
     /// <summary>CountrySelector uses null for the viewer's own team.</summary>
     public int? ToSelectorValue(int countryId) =>
@@ -40,21 +40,18 @@ public partial class PlanLayers
         var countryId = selectorValue ?? UserSessionService.User.Country.Id;
         if (Map?.MapJSModule is null || _geometryToolLayerId is null) return;
 
-        if (_geometryToolSelectedFeatureId is not null && !_geometryToolCreate)
+        if (GeometrySelectionCount > 0)
         {
-            if (countryId == _geometryToolSelectedCountry || _geometryToolSelectedIsMarkedForDeletion) return;
-
-            var action = new CountryChangeAction(
-                _geometryToolSelectedFeatureId, _geometryToolSelectedCountry, countryId, _geometryToolSelectedWorldStateId);
-            _drawingUndoStack.Add(action);
-            _drawingRedoStack.Clear();
-            await ApplyCountryAsync(action, countryId);
+            await PerformDrawingActionsAsync(ChangeableSelection
+                .Where(g => g.Country != countryId)
+                .Select(g => (DrawingAction)new CountryChangeAction(g.FeatureId, g.Country, countryId, g.WorldStateId))
+                .ToList());
         }
         else
         {
             _geometryToolNewCountry = countryId;
             if (_geometryToolCreate)
-                await StartGeometryCreateAsync(_geometryToolTypeIndex);
+                await StartGeometryCreateAsync(_geometryToolTypes);
         }
 
         StateHasChanged();
@@ -62,26 +59,20 @@ public partial class PlanLayers
 
     private async Task ApplyCountryAsync(CountryChangeAction action, int countryId)
     {
-        if (Map?.MapJSModule is null || _geometryToolLayerId is null) return;
+        if (Map?.MapJSModule is null) return;
 
         await Map.MapJSModule.InvokeVoidAsync("setFeatureCountry", action.FeatureId, countryId);
-        if (action.FeatureId == _geometryToolSelectedFeatureId)
-            _geometryToolSelectedCountry = countryId;
-
-        if (action.WorldStateId is null) return;
-
-        var isOriginal = await Map.MapJSModule.InvokeAsync<bool>("isFeatureInOriginalState", action.FeatureId);
-        await UpdateGeometryBadgeAsync(action.FeatureId, isOriginal ? "none" : "edit");
-        await Map.MapJSModule.InvokeVoidAsync(
-            isOriginal ? "unhideBaseGeometry" : "hideBaseGeometry", _geometryToolLayerId, action.WorldStateId);
+        if (action.WorldStateId is not null)
+            await SyncWorldStateMarkersAsync(action.FeatureId, action.WorldStateId);
     }
 
-    private async Task StartGeometryCreateAsync(int typeIndex)
+    private async Task StartGeometryCreateAsync(string types)
     {
         if (Map?.MapJSModule is null || _geometryToolLayerId is null) return;
         var layerEntry = GameSessionService.LayerEntries.FirstOrDefault(e => e.LayerId == _geometryToolLayerId);
         await Map.MapJSModule.InvokeVoidAsync("startGeometryCreate",
-            _geometryToolLayerId, layerEntry?.GeoType ?? "polygon", typeIndex, _dotNetRef, _geometryToolNewCountry);
+            _geometryToolLayerId, layerEntry?.GeoType ?? "polygon", types, _dotNetRef, _geometryToolNewCountry,
+            EditPlanLayerIds.ToArray());
     }
 
     private sealed record CountryChangeAction(

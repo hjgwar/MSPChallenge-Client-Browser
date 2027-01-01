@@ -5,12 +5,8 @@ Automated test suite for the MSPChallenge Blazor Server application.
 ## Test Categories
 
 ### Unit Tests (`UnitTests/`)
-- **PlanApprovalTests**: Tests for `CalculateApproval()` logic
-- **PlanStateTransitionTests**: Tests for plan state machine
-- **BatchRequestBuildingTests**: Tests for batch API request construction
-
-### Integration Tests (`IntegrationTests/`)
-- **WebSocketMessageParsingTests**: Tests for WebSocket message parsing
+- **GameSessionServiceApprovalTests**: Tests for which countries must approve a plan, voting and automatic approval
+- **PlanStateTransitionTests**: Tests for which states a plan can be moved to
 
 ## Running Tests
 
@@ -22,7 +18,6 @@ dotnet test --collect:"XPlat Code Coverage"
 
 ### Specific Category
 dotnet test --filter "FullyQualifiedName~UnitTests"
-dotnet test --filter "FullyQualifiedName~IntegrationTests"
 
 ### Watch Mode (auto-rerun on changes)
 dotnet watch test

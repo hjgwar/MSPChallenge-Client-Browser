@@ -294,7 +294,7 @@ public sealed partial class GameSessionService : IAsyncDisposable
                                         var typeStr = ConversionUtils.GetStringProp(g, "type")       ?? "0";
                                         var typeIdx = int.TryParse(typeStr, out var ti) ? ti : 0;
                                         var geoCountry = ConversionUtils.GetIntProp(g, "country");
-                                        geometries.Add(new PlanGeometryItem(pts, geoId, persId, typeIdx, geoCountry, ParseTypeIndices(typeStr)));
+                                        geometries.Add(new PlanGeometryItem(pts, geoId, persId, typeIdx, geoCountry, GeometryTypes.Parse(typeStr)));
                                     }
                                 }
                             }
@@ -620,7 +620,7 @@ public sealed partial class GameSessionService : IAsyncDisposable
                     else if (typeElement.ValueKind == JsonValueKind.String)
                     {
                         int.TryParse(typeElement.GetString(), out typeIndex);
-                        typeIndices = ParseTypeIndices(typeElement.GetString());
+                        typeIndices = GeometryTypes.Parse(typeElement.GetString());
                     }
                 }
 
@@ -634,12 +634,6 @@ public sealed partial class GameSessionService : IAsyncDisposable
 
         return parsed;
     }
-
-    /// <summary>Parses a geometry's type, a comma-separated list on multi-type layers.</summary>
-    private static IReadOnlyList<int> ParseTypeIndices(string? types) =>
-        (types ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(t => int.TryParse(t, out var index) ? index : 0)
-            .ToList();
 
     /// <summary>
     /// Returns projected geometry for a layer at a given point in time (before a plan's start date).

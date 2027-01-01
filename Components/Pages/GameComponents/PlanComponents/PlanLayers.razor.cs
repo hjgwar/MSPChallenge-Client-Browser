@@ -31,20 +31,19 @@ public partial class PlanLayers : GameComponentBase, IDisposable
     }
 
     private string? _geometryToolLayerId;
-    private string? _geometryEditedLayerId;
-    public string? GeometryEditedLayerId => _geometryEditedLayerId;
+    /// <summary>
+    /// Every layer whose geometry tool was opened in this edit session, with the world-state features
+    /// deleted on it. Kept until edit mode ends, so that Accept saves the changes on all of them.
+    /// </summary>
+    private readonly Dictionary<string, HashSet<string>> _geometryEdits = new(StringComparer.OrdinalIgnoreCase);
+    public IReadOnlyDictionary<string, HashSet<string>> GeometryEdits => _geometryEdits;
+    private int? _geometryEditsPlanId;
     public bool _geometryToolCreate;
-    public int _geometryToolTypeIndex;
-    public string? _geometryToolSelectedFeatureId;
-    private string? _geometryToolSelectedWorldStateId;
-    private int _geometryToolSelectedTypeIndex;
-    private int _geometryToolSelectedOriginalTypeIndex;
-    private double[][] _geometryToolSelectedCoords = [];
-    public bool _geometryToolSelectedIsMarkedForDeletion;
+    public string _geometryToolTypes = "0";
     public List<DrawingAction> _drawingUndoStack = [];
     public List<DrawingAction> _drawingRedoStack = [];
+    /// <summary>The open layer's entry in <see cref="_geometryEdits"/>.</summary>
     private HashSet<string> _deletedWorldStateIds = [];
-    public HashSet<string> DeletedWorldStateIds => _deletedWorldStateIds;
 
     private DotNetObjectReference<PlanLayers>? _dotNetRef;
 
@@ -69,6 +68,25 @@ public partial class PlanLayers : GameComponentBase, IDisposable
         _dotNetRef = DotNetObjectReference.Create(this);
     }
 
+    protected override void OnParametersSet()
+    {
+        var planId = GameUIStateService.SelectedPlanId;
+        if (!GameUIStateService.EditMode || planId != _geometryEditsPlanId)
+            DiscardGeometryEdits();
+        _geometryEditsPlanId = planId;
+    }
+
+    private void DiscardGeometryEdits()
+    {
+        if (_geometryToolLayerId is not null && Map?.MapJSModule is not null)
+            _ = Map.MapJSModule.InvokeVoidAsync("stopGeometryEditing");
+        _geometryToolLayerId = null;
+        _geometrySelection = [];
+        _geometryEdits.Clear();
+        _drawingUndoStack.Clear();
+        _drawingRedoStack.Clear();
+    }
+
     private async Task OpenGeometryToolAsync(string layerId)
     {
         if (_geometryToolLayerId == layerId)
@@ -81,28 +99,24 @@ public partial class PlanLayers : GameComponentBase, IDisposable
         _layerPickerOpen = false;
         if (Map?.MapJSModule is null) return;
         _geometryToolLayerId = layerId;
-        _geometryEditedLayerId = layerId;
-        _geometryToolTypeIndex = 0;
+        _geometryToolTypes = "0";
         _geometryToolCreate = false;
-        _geometryToolSelectedFeatureId = null;
-        _geometryToolSelectedWorldStateId = null;
-        _geometryToolSelectedTypeIndex = 0;
-        _geometryToolSelectedCoords = [];
+        _geometrySelection = [];
         _drawingUndoStack.Clear();
         _drawingRedoStack.Clear();
-        _deletedWorldStateIds.Clear();
         ResetGeometryCountry();
 
-        await Map.MapJSModule.InvokeVoidAsync("startGeometryEdit", layerId, _dotNetRef);
+        await Map.MapJSModule.InvokeVoidAsync("startGeometryEdit", layerId, _dotNetRef, EditPlanLayerIds.ToArray());
 
         var plan = GameSessionService.Plans.FirstOrDefault(p => p.PlanId == GameUIStateService.SelectedPlanId);
         var planLayer = plan?.Layers.FirstOrDefault(l => 
             string.Equals(l.OriginalLayerId, layerId, StringComparison.OrdinalIgnoreCase));
-        if (planLayer?.DeletedPersistentIds != null)
+        // Only the first time: reopening a layer must keep this session's deletions and restores.
+        if (!_geometryEdits.TryGetValue(layerId, out var deletedIds))
         {
-            foreach (var deletedId in planLayer.DeletedPersistentIds)
-                _deletedWorldStateIds.Add(deletedId);
+            _geometryEdits[layerId] = deletedIds = new HashSet<string>(planLayer?.DeletedPersistentIds ?? []);
         }
+        _deletedWorldStateIds = deletedIds;
 
         var isNewPlan = GameUIStateService.SelectedPlanId == 0;
         int startDate = isNewPlan 
@@ -127,7 +141,7 @@ public partial class PlanLayers : GameComponentBase, IDisposable
                 id = g.FeatureId,
                 layerId,
                 geoType,
-                typeIndex = g.TypeIndex,
+                types = g.Types,
                 coords = g.Coordinates.Select(c => new[] { c[0], c[1] }).ToArray(),
                 // As in Unity, geometry without an owner belongs to the EEZ it lies in.
                 country = g.Country > 0 ? g.Country : GameSessionService.GetMainEezCountry(layerEntry, g.Coordinates),
@@ -166,10 +180,7 @@ public partial class PlanLayers : GameComponentBase, IDisposable
                 await Map.MapJSModule.InvokeVoidAsync("removeUnchangedWorldStateFeatures", _geometryToolLayerId);
         }
         _geometryToolLayerId = null;
-        _geometryToolSelectedFeatureId = null;
-        _geometryToolSelectedWorldStateId = null;
-        _geometryToolSelectedTypeIndex = 0;
-        _geometryToolSelectedCoords = [];
+        _geometrySelection = [];
         _drawingUndoStack.Clear();
         _drawingRedoStack.Clear();
         StateHasChanged();
@@ -179,8 +190,8 @@ public partial class PlanLayers : GameComponentBase, IDisposable
     {
         if (Map?.MapJSModule is null || _geometryToolLayerId is null) return;
         _geometryToolCreate = true;
-        _geometryToolSelectedFeatureId = null;
-        await StartGeometryCreateAsync(_geometryToolTypeIndex);
+        _geometrySelection = [];
+        await StartGeometryCreateAsync(_geometryToolTypes);
         StateHasChanged();
     }
 
@@ -188,59 +199,39 @@ public partial class PlanLayers : GameComponentBase, IDisposable
     {
         if (Map?.MapJSModule is null || _geometryToolLayerId is null) return;
         _geometryToolCreate = false;
-        _geometryToolSelectedFeatureId = null;
-        await Map.MapJSModule.InvokeVoidAsync("startGeometryEdit", _geometryToolLayerId, _dotNetRef);
+        _geometrySelection = [];
+        await Map.MapJSModule.InvokeVoidAsync("startGeometryEdit", _geometryToolLayerId, _dotNetRef, EditPlanLayerIds.ToArray());
         StateHasChanged();
     }
 
-    public async Task SetGeometryTypeIndexAsync(int idx)
+    public Task SetGeometryTypeIndexAsync(int idx) => SetGeometryTypesAsync(GeometryTypes.Format([idx]));
+
+    /// <summary>Checks or unchecks one type on a multi-type layer. Geometry always keeps at least one.</summary>
+    public async Task ToggleGeometryTypeAsync(int idx)
     {
-        if (_geometryToolSelectedFeatureId is not null && !_geometryToolCreate && idx != _geometryToolSelectedTypeIndex)
+        var types = GeometryTypes.Parse(GeometryToolShownTypes).ToHashSet();
+        if (!types.Remove(idx))
+            types.Add(idx);
+        if (types.Count > 0)
+            await SetGeometryTypesAsync(GeometryTypes.Format(types));
+    }
+
+    private async Task SetGeometryTypesAsync(string types)
+    {
+        var changes = ChangeableSelection
+            .Where(g => g.Types != types)
+            .Select(g => (DrawingAction)new TypeChangeAction(g.FeatureId, g.Types, types, g.WorldStateId))
+            .ToList();
+
+        _geometryToolTypes = types;
+        if (changes.Count > 0)
         {
-            var oldType = _geometryToolSelectedTypeIndex;
-            _geometryToolTypeIndex = idx;
-            _geometryToolSelectedTypeIndex = idx;
-
-            if (idx != _geometryToolSelectedOriginalTypeIndex || _geometryToolSelectedWorldStateId is not null)
-            {
-                _drawingUndoStack.Add(new TypeChangeAction(
-                    _geometryToolSelectedFeatureId, oldType, idx, _geometryToolSelectedWorldStateId,
-                    _geometryToolSelectedWorldStateId is not null ? _geometryToolSelectedOriginalTypeIndex : null));
-                _drawingRedoStack.Clear();
-
-                if (Map?.MapJSModule is not null)
-                    await Map.MapJSModule.InvokeVoidAsync("setFeatureType", _geometryToolSelectedFeatureId, idx);
-
-                if (_geometryToolSelectedWorldStateId is not null && _geometryToolLayerId is not null && Map?.MapJSModule is not null)
-                {
-                    var isOriginal = await Map.MapJSModule.InvokeAsync<bool>("isFeatureInOriginalState", _geometryToolSelectedFeatureId);
-                    if (isOriginal)
-                    {
-                        await UpdateGeometryBadgeAsync(_geometryToolSelectedFeatureId, "none");
-                        await Map.MapJSModule.InvokeVoidAsync("unhideBaseGeometry", _geometryToolLayerId, _geometryToolSelectedWorldStateId);
-                    }
-                    else
-                    {
-                        await UpdateGeometryBadgeAsync(_geometryToolSelectedFeatureId, "edit");
-                        await Map.MapJSModule.InvokeVoidAsync("hideBaseGeometry", _geometryToolLayerId, _geometryToolSelectedWorldStateId);
-                    }
-                }
-            }
-            StateHasChanged();
+            await PerformDrawingActionsAsync(changes);
             return;
         }
 
-        _geometryToolTypeIndex = idx;
         if (_geometryToolCreate)
-            await StartGeometryCreateAsync(idx);
-        StateHasChanged();
-    }
-
-    public async Task ToggleGeometryTypeBitAsync(int bitIndex)
-    {
-        _geometryToolTypeIndex ^= 1 << bitIndex;
-        if (_geometryToolCreate)
-            await StartGeometryCreateAsync(_geometryToolTypeIndex);
+            await StartGeometryCreateAsync(types);
         StateHasChanged();
     }
 
@@ -251,6 +242,7 @@ public partial class PlanLayers : GameComponentBase, IDisposable
         _drawingUndoStack.RemoveAt(_drawingUndoStack.Count - 1);
         _drawingRedoStack.Add(action);
         await ApplyDrawingActionAsync(action, undo: true);
+        await RefreshGeometrySelectionAsync();
         StateHasChanged();
     }
 
@@ -261,6 +253,7 @@ public partial class PlanLayers : GameComponentBase, IDisposable
         _drawingRedoStack.RemoveAt(_drawingRedoStack.Count - 1);
         _drawingUndoStack.Add(action);
         await ApplyDrawingActionAsync(action, undo: false);
+        await RefreshGeometrySelectionAsync();
         StateHasChanged();
     }
 
@@ -269,6 +262,10 @@ public partial class PlanLayers : GameComponentBase, IDisposable
         if (Map?.MapJSModule is null) return;
         switch (action)
         {
+            case BatchAction batch:
+                foreach (var item in undo ? batch.Actions.Reverse() : batch.Actions)
+                    await ApplyDrawingActionAsync(item, undo);
+                break;
             case MoveAction m:
                 var coords = undo ? m.OldCoords : m.NewCoords;
                 await Map.MapJSModule.InvokeVoidAsync("setFeatureCoords", m.FeatureId, coords);
@@ -298,7 +295,7 @@ public partial class PlanLayers : GameComponentBase, IDisposable
                     await Map.MapJSModule.InvokeVoidAsync("addFeatureToOverlay", JsonSerializer.Serialize(new
                     {
                         featureId = a.TempId, originalLayerId = a.OriginalLayerId,
-                        typeIndex = a.TypeIndex, geoType = a.GeoType, coords = a.Coords, country = a.Country
+                        types = a.Types, geoType = a.GeoType, coords = a.Coords, country = a.Country
                     }));
                     await UpdateGeometryBadgeAsync(a.TempId, "plus");
                 }
@@ -326,7 +323,7 @@ public partial class PlanLayers : GameComponentBase, IDisposable
                         await Map.MapJSModule.InvokeVoidAsync("addFeatureToOverlay", JsonSerializer.Serialize(new
                         {
                             featureId = d.FeatureId, originalLayerId = d.OriginalLayerId,
-                            typeIndex = d.TypeIndex, geoType = d.GeoType, coords = d.Coords, country = d.Country
+                            types = d.Types, geoType = d.GeoType, coords = d.Coords, country = d.Country
                         }));
                         await UpdateGeometryBadgeAsync(d.FeatureId, "plus");
                     }
@@ -349,105 +346,44 @@ public partial class PlanLayers : GameComponentBase, IDisposable
                 await ApplyCountryAsync(c, undo ? c.OldCountry : c.NewCountry);
                 break;
             case TypeChangeAction t:
-                var typeIndex = undo ? t.OldTypeIndex : t.NewTypeIndex;
-                await Map.MapJSModule.InvokeVoidAsync("setFeatureType", t.FeatureId, typeIndex);
-                if (t.WorldStateId is not null && _geometryToolLayerId is not null)
-                {
-                    if (undo)
-                    {
-                        await Map.MapJSModule.InvokeVoidAsync("checkAndUnhideIfOriginal", _geometryToolLayerId, t.FeatureId);
-                        var isOriginal = await Map.MapJSModule.InvokeAsync<bool>("isFeatureInOriginalState", t.FeatureId);
-                        await UpdateGeometryBadgeAsync(t.FeatureId, isOriginal ? "none" : "edit");
-                    }
-                    else
-                    {
-                        await UpdateGeometryBadgeAsync(t.FeatureId, "edit");
-                        await Map.MapJSModule.InvokeVoidAsync("hideBaseGeometry", _geometryToolLayerId, t.WorldStateId);
-                    }
-                }
+                await Map.MapJSModule.InvokeVoidAsync("setFeatureType", t.FeatureId, undo ? t.OldTypes : t.NewTypes);
+                if (t.WorldStateId is not null)
+                    await SyncWorldStateMarkersAsync(t.FeatureId, t.WorldStateId);
                 break;
         }
     }
 
-    public async Task DeleteSelectedGeometryAsync()
-    {
-        if (_geometryToolSelectedFeatureId is null || _geometryToolLayerId is null || Map?.MapJSModule is null) return;
-        var layerEntry = GameSessionService.LayerEntries.FirstOrDefault(e => e.LayerId == _geometryToolLayerId);
-        var worldStateId = _geometryToolSelectedWorldStateId;
-        var wasModified = worldStateId is not null 
-            && !await Map.MapJSModule.InvokeAsync<bool>("isFeatureInOriginalState", _geometryToolSelectedFeatureId);
-        _drawingUndoStack.Add(new DeleteAction(
-            _geometryToolSelectedFeatureId, _geometryToolLayerId,
-            _geometryToolSelectedTypeIndex, layerEntry?.GeoType ?? "polygon",
-            _geometryToolSelectedCoords, worldStateId, wasModified, _geometryToolSelectedCountry));
-        _drawingRedoStack.Clear();
-        if (worldStateId is not null)
-        {
-            _deletedWorldStateIds.Add(worldStateId);
-            await Map.MapJSModule.InvokeVoidAsync("markFeatureAsDeleted", _geometryToolSelectedFeatureId);
-        }
-        else
-        {
-            await UpdateGeometryBadgeAsync(_geometryToolSelectedFeatureId, "none");
-            await Map.MapJSModule.InvokeVoidAsync("removeFeatureFromOverlay", _geometryToolSelectedFeatureId);
-        }
-        _geometryToolSelectedFeatureId = null;
-        _geometryToolSelectedWorldStateId = null;
-        StateHasChanged();
-    }
-
-    public async Task RestoreSelectedGeometryAsync()
-    {
-        if (_geometryToolSelectedFeatureId is null || _geometryToolSelectedWorldStateId is null 
-            || _geometryToolLayerId is null || Map?.MapJSModule is null || !_geometryToolSelectedIsMarkedForDeletion) return;
-
-        _deletedWorldStateIds.Remove(_geometryToolSelectedWorldStateId);
-        await Map.MapJSModule.InvokeVoidAsync("unmarkFeatureAsDeleted", _geometryToolSelectedFeatureId);
-
-        var isOriginal = await Map.MapJSModule.InvokeAsync<bool>("isFeatureInOriginalState", _geometryToolSelectedFeatureId);
-        if (isOriginal)
-        {
-            await UpdateGeometryBadgeAsync(_geometryToolSelectedFeatureId, "none");
-            await Map.MapJSModule.InvokeVoidAsync("unhideBaseGeometry", _geometryToolLayerId, _geometryToolSelectedWorldStateId);
-        }
-        else
-        {
-            await UpdateGeometryBadgeAsync(_geometryToolSelectedFeatureId, "edit");
-            await Map.MapJSModule.InvokeVoidAsync("hideBaseGeometry", _geometryToolLayerId, _geometryToolSelectedWorldStateId);
-        }
-
-        _geometryToolSelectedIsMarkedForDeletion = false;
-        StateHasChanged();
-    }
-
     [JSInvokable]
-    public void OnGeometryModified(string json)
+    public void OnGeometriesModified(string json)
     {
         try
         {
             using var doc = JsonDocument.Parse(json);
-            var root = doc.RootElement;
-            var featureId = root.GetProperty("featureId").GetString() ?? "";
-            var worldStateId = root.TryGetProperty("worldStateId", out var wsEl) && wsEl.ValueKind != JsonValueKind.Null
-                ? wsEl.GetString() : null;
-            var oldCoords = ParseCoordArray(root.GetProperty("oldCoords"));
-            var newCoords = ParseCoordArray(root.GetProperty("newCoords"));
-            _drawingUndoStack.Add(new MoveAction(featureId, _geometryToolLayerId ?? "", oldCoords, newCoords, worldStateId));
+            var moves = new List<MoveAction>();
+            foreach (var move in doc.RootElement.EnumerateArray())
+            {
+                var featureId = move.GetProperty("featureId").GetString() ?? "";
+                var worldStateId = move.TryGetProperty("worldStateId", out var wsEl) && wsEl.ValueKind != JsonValueKind.Null
+                    ? wsEl.GetString() : null;
+                var oldCoords = ParseCoordArray(move.GetProperty("oldCoords"));
+                var newCoords = ParseCoordArray(move.GetProperty("newCoords"));
+                moves.Add(new MoveAction(featureId, _geometryToolLayerId ?? "", oldCoords, newCoords, worldStateId));
+            }
+            if (moves.Count == 0) return;
+
+            _drawingUndoStack.Add(moves.Count == 1 ? moves[0] : new BatchAction(moves.ToArray()));
             _drawingRedoStack.Clear();
-            if (worldStateId is not null && !string.IsNullOrEmpty(featureId))
+            InvokeAsync(async () =>
             {
-                InvokeAsync(async () =>
+                foreach (var move in moves.Where(m => m.WorldStateId is not null))
                 {
-                    await UpdateGeometryBadgeAsync(featureId, "edit");
+                    await UpdateGeometryBadgeAsync(move.FeatureId, "edit");
                     if (_geometryToolLayerId is not null && Map?.MapJSModule is not null)
-                        await Map.MapJSModule.InvokeVoidAsync("hideBaseGeometry", _geometryToolLayerId, worldStateId);
-                    StateHasChanged();
-                });
-            }
-            else
-            {
-                InvokeAsync(StateHasChanged);
-            }
+                        await Map.MapJSModule.InvokeVoidAsync("hideBaseGeometry", _geometryToolLayerId, move.WorldStateId);
+                }
+                await RefreshGeometrySelectionAsync();
+                StateHasChanged();
+            });
         }
         catch { }
     }
@@ -461,11 +397,11 @@ public partial class PlanLayers : GameComponentBase, IDisposable
             var root = doc.RootElement;
             var tempId = root.GetProperty("tempId").GetString() ?? "";
             var layerId = root.TryGetProperty("originalLayerId", out var lidEl) ? lidEl.GetString() ?? (_geometryToolLayerId ?? "") : (_geometryToolLayerId ?? "");
-            var typeIndex = root.TryGetProperty("typeIndex", out var tiEl) ? tiEl.GetInt32() : _geometryToolTypeIndex;
+            var types = root.TryGetProperty("types", out var tsEl) ? tsEl.GetString() ?? _geometryToolTypes : _geometryToolTypes;
             var geoType = root.TryGetProperty("geoType", out var gtEl) ? gtEl.GetString() ?? "polygon" : "polygon";
             var coords = ParseCoordArray(root.GetProperty("coords"));
             var country = root.TryGetProperty("country", out var cEl) ? cEl.GetInt32() : _geometryToolNewCountry;
-            _drawingUndoStack.Add(new AddAction(tempId, layerId, typeIndex, geoType, coords, country));
+            _drawingUndoStack.Add(new AddAction(tempId, layerId, types, geoType, coords, country));
             _drawingRedoStack.Clear();
             if (!string.IsNullOrEmpty(tempId))
             {
@@ -479,39 +415,6 @@ public partial class PlanLayers : GameComponentBase, IDisposable
             {
                 InvokeAsync(StateHasChanged);
             }
-        }
-        catch { }
-    }
-
-    [JSInvokable]
-    public void OnGeometrySelected(string json)
-    {
-        try
-        {
-            using var doc = JsonDocument.Parse(json);
-            var root = doc.RootElement;
-            if (root.TryGetProperty("featureId", out var fidEl)
-                && fidEl.ValueKind != JsonValueKind.Null
-                && fidEl.GetString() is { } fid)
-            {
-                _geometryToolSelectedFeatureId = fid;
-                _geometryToolSelectedTypeIndex = root.TryGetProperty("typeIndex", out var tiEl) ? tiEl.GetInt32() : 0;
-                _geometryToolSelectedOriginalTypeIndex = _geometryToolSelectedTypeIndex;
-                _geometryToolSelectedCountry = root.TryGetProperty("country", out var cEl) ? cEl.GetInt32() : 0;
-                _geometryToolSelectedCoords = root.TryGetProperty("coords", out var ceEl) ? ParseCoordArray(ceEl) : [];
-                _geometryToolSelectedWorldStateId = root.TryGetProperty("worldStateId", out var wsEl) && wsEl.ValueKind != JsonValueKind.Null
-                    ? wsEl.GetString() : null;
-                _geometryToolSelectedIsMarkedForDeletion = _geometryToolSelectedWorldStateId is not null
-                    && _deletedWorldStateIds.Contains(_geometryToolSelectedWorldStateId);
-                _geometryToolTypeIndex = _geometryToolSelectedTypeIndex;
-            }
-            else
-            {
-                _geometryToolSelectedFeatureId = null;
-                _geometryToolSelectedWorldStateId = null;
-                _geometryToolSelectedIsMarkedForDeletion = false;
-            }
-            InvokeAsync(StateHasChanged);
         }
         catch { }
     }
@@ -574,10 +477,10 @@ public partial class PlanLayers : GameComponentBase, IDisposable
     private sealed record MoveAction(
         string FeatureId, string LayerId, double[][] OldCoords, double[][] NewCoords, string? WorldStateId) : DrawingAction;
     private sealed record AddAction(
-        string TempId, string OriginalLayerId, int TypeIndex, string GeoType, double[][] Coords, int Country) : DrawingAction;
+        string TempId, string OriginalLayerId, string Types, string GeoType, double[][] Coords, int Country) : DrawingAction;
     private sealed record DeleteAction(
-        string FeatureId, string OriginalLayerId, int TypeIndex, string GeoType, double[][] Coords,
+        string FeatureId, string OriginalLayerId, string Types, string GeoType, double[][] Coords,
         string? WorldStateId, bool WasModified, int Country) : DrawingAction;
     private sealed record TypeChangeAction(
-        string FeatureId, int OldTypeIndex, int NewTypeIndex, string? WorldStateId, int? OriginalWorldStateTypeIndex = null) : DrawingAction;
+        string FeatureId, string OldTypes, string NewTypes, string? WorldStateId) : DrawingAction;
 }

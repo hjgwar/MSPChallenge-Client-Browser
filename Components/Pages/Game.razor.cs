@@ -51,7 +51,8 @@ public partial class Game : IAsyncDisposable
         GameSessionService.Changed += OnGameSessionServiceChanged;
     }
 
-    private void ClosePopup()
+    [JSInvokable]
+    public void ClosePopup()
     {
         _popupVisible = false;
         StateHasChanged();
