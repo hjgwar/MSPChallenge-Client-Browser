@@ -22,6 +22,7 @@ public partial class PlanDetailsSave : GameComponentBase, IDisposable
     [Parameter] public HashSet<string> EditPlanLayerIds { get; set; } = [];
     [Parameter] public HashSet<string> EditPolicyTypes { get; set; } = [];
     [Parameter] public FishingEffortDraft FishingDraft { get; set; } = new();
+    [Parameter] public ShippingSafetyZoneDraft ShippingDraft { get; set; } = new();
     [Parameter] public EventCallback<string?> OnSaveError { get; set; }
     [Parameter] public EventCallback<bool> OnSavingChanged { get; set; }
 
@@ -283,6 +284,48 @@ public partial class PlanDetailsSave : GameComponentBase, IDisposable
                 });
             }
 
+            // ── Shipping safety zones (group 5) ───────────────────────────
+            var hasShipping = EditPolicyTypes.Contains("shipping");
+            var hadShipping = plan?.PolicyTypes.Contains("shipping") == true;
+            if (hasShipping || hadShipping)
+            {
+                requests.Add(new
+                {
+                    call_id = callId++,
+                    endpoint = hasShipping ? "api/Plan/SetGeneralPolicyData" : "api/Plan/DeleteGeneralPolicy",
+                    endpoint_data = hasShipping
+                        ? JsonSerializer.Serialize(new
+                        {
+                            plan_id = planIdVal,
+                            policy_data = JsonSerializer.Serialize(new { policy_type = "shipping" }),
+                        })
+                        : JsonSerializer.Serialize(new { plan_id = planIdVal, policy_type = "shipping" }),
+                    group = 5,
+                });
+
+                var zones = hasShipping
+                    ? GameSessionService.BuildShippingZoneSettings(
+                        (plan ?? new Plan()) with { StartDate = startMonthOffset }, ShippingDraft, EditPlanLayerIds)
+                    : [];
+                requests.Add(new
+                {
+                    call_id = callId++,
+                    endpoint = "api/Plan/SetRestrictionAreas",
+                    endpoint_data = JsonSerializer.Serialize(new
+                    {
+                        plan_id = planIdVal,
+                        settings = zones.Select(z => new
+                        {
+                            layer_id = int.Parse(z.LayerId),
+                            entity_type_id = z.TypeId,
+                            team_id = z.CountryId,
+                            restriction_size = z.RestrictionSize,
+                        }),
+                    }),
+                    group = 5,
+                });
+            }
+
             // ── Layer changes ─────────────────────────────────────────────
             var originalLayerIds = plan?.Layers
                                         .Select(l => l.OriginalLayerId)
@@ -397,7 +440,7 @@ public partial class PlanDetailsSave : GameComponentBase, IDisposable
 
                         // For new plans the world state is empty (plan.StartDate == 0 default), use offset
                         int planStartDate = plan?.StartDate ?? startMonthOffset;
-                        var worldState = GameSessionService.GetProjectedLayerGeometries(editedLayerId, planStartDate);
+                        var worldState = GameSessionService.GetProjectedLayerGeometries(editedLayerId, planStartDate, plan?.PlanId ?? 0);
                         var worldStateMap = new Dictionary<string, ParsedLayerGeometry>(StringComparer.OrdinalIgnoreCase);
                         foreach (var g in worldState) worldStateMap[g.FeatureId] = g;
 

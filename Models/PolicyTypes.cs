@@ -44,13 +44,38 @@ public sealed class ShippingSafetyZoneDraft: PolicyDraft<int, Dictionary<string,
 {
     /// <summary>Only the values changed in this edit session (country id -> layer id (as string) -> type id -> restriction size 0..1).</summary>
     public override Dictionary<int, Dictionary<string, Dictionary<int, double>>> Changes { get; } = [];
+
+    /// <summary>Layers removed from the plan in this edit session; the plan's saved zones for them are dropped.</summary>
+    public HashSet<string> DiscardedLayers { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public void Set(int countryId, string layerId, int typeId, double size)
+    {
+        if (!Changes.TryGetValue(countryId, out var layers))
+            Changes[countryId] = layers = [];
+        if (!layers.TryGetValue(layerId, out var types))
+            layers[layerId] = types = [];
+        types[typeId] = size;
+    }
+
+    public void DiscardLayer(string layerId)
+    {
+        DiscardedLayers.Add(layerId);
+        foreach (var layers in Changes.Values)
+            layers.Remove(layerId);
+    }
+
+    public override void Clear()
+    {
+        base.Clear();
+        DiscardedLayers.Clear();
+    }
 }
 
 public abstract class PolicyDraft<TKey, TValue> where TKey : notnull
 {
     public abstract Dictionary<TKey, TValue> Changes { get; }
     public bool DiscardsPlanValues { get; private set; }
-    public void Clear()
+    public virtual void Clear()
     {
         Changes.Clear();
         DiscardsPlanValues = false;

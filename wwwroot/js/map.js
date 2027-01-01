@@ -116,7 +116,7 @@ export function addVectorLayer(layerId, geometriesJson, geoType, typeColors, vis
             ? String(g.data[labelKey] ?? '')
             : '';
 
-        features.push(new ol.Feature({ geometry: olGeom, mspId: g.id, mspType: (parseInt(g.type, 10) || 0), mspTypes: String(g.type ?? 0), mspLabel: labelVal, mspData: g.data ?? {} }));
+        features.push(new ol.Feature({ geometry: olGeom, mspId: g.id, mspType: (parseInt(g.type, 10) || 0), mspTypes: String(g.type ?? 0), mspCountry: (parseInt(g.country, 10) || 0), mspLabel: labelVal, mspData: g.data ?? {} }));
     }
 
     // Register the (possibly empty) layer even when the base dataset has no features yet — e.g.
@@ -161,8 +161,10 @@ export function addVectorLayer(layerId, geometriesJson, geoType, typeColors, vis
     });
 
     layer.setVisible(visible);
+    layer.getSource().on('change', scheduleShippingZones);
     map.addLayer(layer);
     vectorLayers[layerId] = layer;
+    scheduleShippingZones();
 }
 
 /**
@@ -310,17 +312,20 @@ export async function addRasterLayer(layerId, imageData, projBounds, opacity, vi
 export function setLayerZIndex(layerId, zIndex) {
     const layer = vectorLayers[layerId] ?? rasterLayers[layerId];
     if (layer) layer.setZIndex(zIndex);
+    scheduleShippingZones();
 }
 
 export function setLayerVisible(layerId, visible) {
     const layer = vectorLayers[layerId] ?? rasterLayers[layerId];
     if (layer) layer.setVisible(visible);
+    scheduleShippingZones();
 }
 
 export function removeLayer(layerId) {
     if (vectorLayers[layerId]) {
         map.removeLayer(vectorLayers[layerId]);
         delete vectorLayers[layerId];
+        scheduleShippingZones();
     }
     if (rasterLayers[layerId]) {
         map.removeLayer(rasterLayers[layerId]);
@@ -430,7 +435,7 @@ export function registerClickHandler(dotNetRef) {
 
         // Iterate all vector features at this pixel; track the one on the topmost layer
         map.forEachFeatureAtPixel(evt.pixel, (feature, layer) => {
-            if (!layer) return; // OpenLayers' own overlays have no layer
+            if (!layer || layer === _zoneLayer) return; // OpenLayers' own overlays have no layer
             if (feature.get('_isBadge') && !feature.get('_isRestrictionBadge')) return; // decorative icons — not clickable
             const z = layer.getZIndex() ?? 0;
             if (z > topZIndex) {
@@ -984,6 +989,104 @@ function createPlanOverlay(features) {
 
     map.addLayer(overlayLayer);
     vectorLayers[PLAN_OVERLAY_ID] = overlayLayer;
+    source.on('change', scheduleShippingZones);
+    scheduleShippingZones();
+}
+
+// ── Shipping safety zones ─────────────────────────────────────────────────────
+
+// Radius in metres per layer and "countryId:type"; owners covers geometry without a country of its own.
+let _zoneSettings = { layers: {}, owners: {} };
+let _zoneLayer = null;
+let _zoneRedrawPending = false;
+
+const zoneFill = new ol.style.Fill({ color: '#ffffff' });
+
+export function setShippingZones(settingsJson) {
+    _zoneSettings = JSON.parse(settingsJson);
+    scheduleShippingZones();
+}
+
+/** Zones follow the shapes on the map, so they're rebuilt (at most once per frame) when those change. */
+function scheduleShippingZones() {
+    if (_zoneRedrawPending) return;
+    _zoneRedrawPending = true;
+    requestAnimationFrame(() => {
+        _zoneRedrawPending = false;
+        drawShippingZones();
+    });
+}
+
+function zoneStyle(feature, resolution) {
+    const width = 2 * (feature.get('zoneRadius') ?? 0) / resolution;
+    return new ol.style.Style({
+        fill:   zoneFill,
+        stroke: width > 0 ? new ol.style.Stroke({ color: '#ffffff', width }) : undefined,
+    });
+}
+
+/**
+ * Draws the zones opaque white on one half-transparent layer, so that overlapping zones merge. Lines and
+ * polygons are widened with a stroke of the zone's size; points become circles.
+ */
+function drawShippingZones() {
+    if (!map) return;
+    const onMap = map.getLayers().getArray();
+    if (!_zoneLayer || !onMap.includes(_zoneLayer)) {
+        _zoneLayer = new ol.layer.Vector({
+            source: new ol.source.Vector(),
+            style: zoneStyle,
+            className: 'msp-shipping-zones', // its own canvas, so the opacity applies to the merged shape
+            opacity: 0.4,
+            renderBuffer: 2000,
+            updateWhileAnimating: true,
+            updateWhileInteracting: true,
+        });
+        map.addLayer(_zoneLayer);
+    }
+
+    const overlay = vectorLayers[PLAN_OVERLAY_ID];
+    const overlayFeatures = overlay && onMap.includes(overlay) && overlay.getVisible()
+        ? overlay.getSource().getFeatures().filter(f => !f.get('_isBadge'))
+        : [];
+    const deleted = new Set(overlayFeatures.filter(f => f.get('_isMarkedForDeletion')).map(f => String(f.get('_worldStateId'))));
+
+    const zones = [];
+    let lowestZIndex = Infinity;
+    for (const [layerId, radii] of Object.entries(_zoneSettings.layers)) {
+        const addZone = feature => {
+            const country = feature.get('mspCountry') > 0
+                ? feature.get('mspCountry')
+                : _zoneSettings.owners[String(feature.get('_worldStateId') ?? feature.get('mspId'))];
+            const radius = radii[`${country}:${feature.get('mspType') ?? 0}`];
+            if (!radius) return;
+            const geometry = feature.getGeometry();
+            zones.push(geometry.getType() === 'Point'
+                ? new ol.Feature({ geometry: new ol.geom.Circle(geometry.getCoordinates(), radius) })
+                : new ol.Feature({ geometry, zoneRadius: radius }));
+        };
+
+        const layer = vectorLayers[layerId];
+        if (layer && onMap.includes(layer)) {
+            lowestZIndex = Math.min(lowestZIndex, layer.getZIndex() ?? 0);
+            if (layer.getVisible()) {
+                layer.getSource().getFeatures()
+                    .filter(f => !f.get('_projHidden') && !deleted.has(String(f.get('mspId'))))
+                    .forEach(addZone);
+            }
+        }
+        // Unchanged existing geometry is only drawn by its base layer.
+        overlayFeatures
+            .filter(f => f.get('mspOriginalLayerId') === layerId && !f.get('_isMarkedForDeletion')
+                && !(f.get('_worldStateId') && !f.get('_worldStateModified')))
+            .forEach(addZone);
+    }
+
+    // Just beneath the geometry the zones belong to.
+    if (lowestZIndex !== Infinity) _zoneLayer.setZIndex(lowestZIndex - 0.5);
+    const source = _zoneLayer.getSource();
+    source.clear(true);
+    source.addFeatures(zones);
 }
 
 export function clearPlanOverlay() {
@@ -1629,6 +1732,7 @@ export function applyPlanProjection(projectionJson) {
             geometry: olGeom,
             mspId: item.id,
             mspType: item.typeIndex ?? 0,
+            mspCountry: item.country ?? 0,
             _projAdded: true
         });
         layer.getSource().addFeature(feature);
@@ -1672,6 +1776,7 @@ export function clearPlanProjection() {
 export function setPlanOverlayVisible(visible) {
     const layer = vectorLayers[PLAN_OVERLAY_ID];
     if (layer) layer.setVisible(visible);
+    scheduleShippingZones();
 }
 
 /** Hide a specific base geometry feature by its ID (used when editing modifies world-state geometry). */

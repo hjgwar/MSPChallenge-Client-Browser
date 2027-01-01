@@ -50,7 +50,9 @@ public sealed record PlanProjectionFeature(
     string                  GeoType,
     string                  Id,
     int                     TypeIndex,
-    IReadOnlyList<double[]> Coordinates);
+    IReadOnlyList<double[]> Coordinates,
+    string                  PersistentId = "",
+    int                     Country = 0);
 
 /// <summary>
 /// Aggregated world-state projection contributed by every finalised plan before a cutoff month:

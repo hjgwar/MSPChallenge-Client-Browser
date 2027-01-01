@@ -108,7 +108,8 @@ public partial class PlanIssues : GameComponentBase, IDisposable
                     sourceLayer,
                     geometry,
                     isNewGeometry,
-                    plan.StartDate);
+                    plan.StartDate,
+                    plan.PlanId);
                 selectedPlanIssues.AddRange(geometryIssues);
             }
         }
@@ -130,7 +131,8 @@ public partial class PlanIssues : GameComponentBase, IDisposable
         Layer? sourceLayer,
         PlanGeometryItem geometry,
         bool isNewGeometry,
-        int planStartDate)
+        int planStartDate,
+        int planId)
     {
         if (rules.Count == 0 || geometry.Coordinates.Count == 0)
             return [];
@@ -155,7 +157,7 @@ public partial class PlanIssues : GameComponentBase, IDisposable
             if (targetLayer is null || targetLayer.IsRaster)
                 continue;
 
-            var targetGeometries = GameSessionService.GetProjectedLayerGeometries(targetLayer.LayerId, planStartDate);
+            var targetGeometries = GameSessionService.GetProjectedLayerGeometries(targetLayer.LayerId, planStartDate, planId);
             var constraintSort = NormaliseConstraintSort(rule.Sort);
             var sourceMarker = GeometryUtils.GetGeometryCenter(geometry.Coordinates);
             var overlapFound = false;

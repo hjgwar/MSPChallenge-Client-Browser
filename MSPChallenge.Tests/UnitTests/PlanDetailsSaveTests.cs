@@ -76,8 +76,12 @@ public class PlanDetailsSaveTests : BunitContext
         Services.AddSingleton(new WebSocketService());
         Services.AddSingleton(new GameSessionService(apiClient, new WebSocketService(), uiState));
         Services.AddSingleton<IWebHostEnvironment>(new Production());
+        var draft = new ShippingSafetyZoneDraft();
+        draft.Set(3, "2", 1, 0.25);
         var save = Render<PlanDetailsSave>(p => p
-            .Add(s => s.EditPlanLayerIds, new HashSet<string> { "1", "2" }));
+            .Add(s => s.EditPlanLayerIds, new HashSet<string> { "1", "2" })
+            .Add(s => s.EditPolicyTypes, new HashSet<string> { "shipping" })
+            .Add(s => s.ShippingDraft, draft));
         save.Instance.SetMapModule(new FakeMap());
         // Layer 5 was edited, then removed from the plan again.
         save.Instance.SetGeometryEdits(new Dictionary<string, HashSet<string>> { ["1"] = [], ["2"] = ["77"], ["5"] = [] });
@@ -95,5 +99,10 @@ public class PlanDetailsSaveTests : BunitContext
             .Should().Equal("0,2", "0,2");
         requests.Should().ContainSingle(r => r.Endpoint == "api/Geometry/MarkForDelete")
             .Which.Data.Should().Contain("\"id\":77");
+        requests.Should().ContainSingle(r => r.Endpoint == "api/Plan/SetGeneralPolicyData")
+            .Which.Data.Should().Contain("shipping");
+        requests.Should().ContainSingle(r => r.Endpoint == "api/Plan/SetRestrictionAreas")
+            .Which.Data.Should().Contain(
+                "\"settings\":[{\"layer_id\":2,\"entity_type_id\":1,\"team_id\":3,\"restriction_size\":0.25}]");
     }
 }

@@ -13,12 +13,14 @@ public partial class PlanPolicies : GameComponentBase
     /// <summary>Owned by PlanDetails so it can be saved; kept until leaving Edit Mode or switching plans.</summary>
     [Parameter] public FishingEffortDraft FishingDraft { get; set; } = new();
     [Parameter] public ShippingSafetyZoneDraft ShippingDraft { get; set; } = new();
+    [Parameter] public EventCallback OnShippingDraftChanged { get; set; }
+    [Parameter] public HashSet<string> EditPlanLayerIds { get; set; } = [];
     [Parameter] public int EditStartDate { get; set; }
 
     private Plan _detailPlan => Plan ?? new Plan();
 
-    // While editing, the fishing baseline follows the start date being chosen.
-    private Plan _fishingPlan => GameUIStateService.EditMode
+    // While editing, policy baselines follow the start date being chosen.
+    private Plan _datedPlan => GameUIStateService.EditMode
         ? _detailPlan with { StartDate = EditStartDate }
         : _detailPlan;
 
@@ -44,6 +46,18 @@ public partial class PlanPolicies : GameComponentBase
         }
         _lastPlanId = currentPlanId;
         _wasEditing = isEditing;
+
+        if (isEditing)
+        {
+            // Zones belong to the plan's layers, so removing a layer drops them, as in Unity.
+            var removed = ShippingDraft.Changes.Values.SelectMany(layers => layers.Keys)
+                .Concat(_detailPlan.Layers.Select(l => l.OriginalLayerId))
+                .Where(id => !EditPlanLayerIds.Contains(id))
+                .Distinct()
+                .ToList();
+            foreach (var layerId in removed)
+                ShippingDraft.DiscardLayer(layerId);
+        }
     }
 
     /// <summary>Closes this sub-panel. Called by PlanDetails when another panel is opened.</summary>

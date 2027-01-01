@@ -118,12 +118,9 @@ public partial class PlanLayers : GameComponentBase, IDisposable
         }
         _deletedWorldStateIds = deletedIds;
 
-        var isNewPlan = GameUIStateService.SelectedPlanId == 0;
-        int startDate = isNewPlan 
-            ? (GameSessionService.GameStartYear > 0 ? (DateTime.UtcNow.Year - GameSessionService.GameStartYear) * 12 + DateTime.UtcNow.Month - 1 : 0)
-            : (plan?.StartDate ?? 0);
+        var startDate = plan?.StartDate ?? Plan?.StartDate ?? 0;
 
-        var worldState = GameSessionService.GetProjectedLayerGeometries(layerId, startDate);
+        var worldState = GameSessionService.GetProjectedLayerGeometries(layerId, startDate, plan?.PlanId ?? 0);
         var layerEntry = GameSessionService.LayerEntries.FirstOrDefault(e => e.LayerId == layerId);
         var geoType = layerEntry?.GeoType ?? "polygon";
 

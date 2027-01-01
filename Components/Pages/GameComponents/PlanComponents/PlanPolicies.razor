@@ -50,14 +50,16 @@
 <div class="position-relative overflow-visible">
     @if (_policyToolPolicyType == "fishing")
     {
-        <PlanPanelFishingEffort Plan="@_fishingPlan"
+        <PlanPanelFishingEffort Plan="@_datedPlan"
                                 Draft="@FishingDraft"
                                 OnClose="CloseSubPanel" />
     }
     @if (_policyToolPolicyType == "shipping")
     {
-        <PlanPanelShippingSafetyZones Plan="@_detailPlan"
+        <PlanPanelShippingSafetyZones Plan="@_datedPlan"
+                                      EditPlanLayerIds="@EditPlanLayerIds"
                                       Draft="@ShippingDraft"
+                                      OnDraftChanged="@OnShippingDraftChanged"
                                       OnClose="CloseSubPanel" />
     }
 

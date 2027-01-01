@@ -56,6 +56,7 @@ public partial class PlanDetails : GameComponentBase, IDisposable
     private HashSet<string> _editPlanLayerIds = [];
     private HashSet<string> _editPolicyTypes = [];
     private readonly FishingEffortDraft _fishingDraft = new();
+    private readonly ShippingSafetyZoneDraft _shippingDraft = new();
     private int EditStartDate => (_editStartYear - GameSessionService.GameStartYear) * 12 + _editStartMonth - 1;
     private string? _enterEditError;
     private int? _lastDisplayedPlanId;
@@ -97,6 +98,19 @@ public partial class PlanDetails : GameComponentBase, IDisposable
         {
             await DisplaySelectedPlanAsync();
         }
+
+        if (Map is not null && _detailPlan is not null)
+        {
+            var editing = GameUIStateService.EditMode;
+            await Map.SetShippingZonePlanAsync(
+                editing ? _detailPlan with { StartDate = EditStartDate } : _detailPlan,
+                editing ? _shippingDraft : null);
+        }
+    }
+
+    // Being an event callback's target re-renders this component, which redraws the zones.
+    private void OnShippingDraftChanged()
+    {
     }
 
     private void OnStateChanged()
@@ -468,7 +482,7 @@ public partial class PlanDetails : GameComponentBase, IDisposable
         // Apply plan projection to show world state at plan start date
         if (Map is not null)
         {
-            await Map.ApplyPlanProjectionAsync(plan.StartDate, currentPlan: plan);
+            await Map.ApplyPlanProjectionAsync(plan);
         }
 
         StateHasChanged();
