@@ -28,8 +28,9 @@
                            Plan="@_detailPlan" 
                            EditSaving="@_editSaving"
                            ConstructionTime="@GetConstructionTime()"
-                           StartMonthChanged="@OnStartMonthChanged"
-                           StartYearChanged="@OnStartYearChanged" />
+                           StartYear="@_editStartYear"
+                           StartMonth="@_editStartMonth"
+                           StartDateChanged="@OnStartDateChanged" />
             <PlanState @ref="PlanStateInstance" Plan="@_detailPlan" SelectedPlanApprovalRequired="_selectedPlanApprovalRequired" SelectedPlanIssues="@_selectedPlanIssues" OnSubPanelOpening="CloseAllSubPanels" />
         </div>
     </details>

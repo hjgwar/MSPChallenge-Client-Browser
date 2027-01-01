@@ -169,14 +169,10 @@ public partial class PlanDetails : GameComponentBase, IDisposable
         _editDescription = newDescription;
     }
 
-    private void OnStartMonthChanged(int month)
+    private void OnStartDateChanged((int Year, int Month) date)
     {
-        _editStartMonth = month;
-    }
-
-    private void OnStartYearChanged(int year)
-    {
-        _editStartYear = year;
+        (_editStartYear, _editStartMonth) = date;
+        _editError = null; // an earlier complaint about the date no longer applies
     }
 
     public async Task ClosePlanDetailAsync()

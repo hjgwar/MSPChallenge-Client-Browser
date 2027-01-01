@@ -8,14 +8,14 @@
     {
         <div class="d-flex flex-column gap-1">
             <div class="d-flex align-items-center gap-1">
-                <select class="form-select form-select-sm @(!EditStartDateValid ? "is-invalid" : "")" @bind="_editStartMonth" @bind:after="OnMonthChangedAsync" disabled="@EditSaving">
+                <select class="form-select form-select-sm @(!EditStartDateValid ? "is-invalid" : "")" value="@StartMonth" @onchange="OnMonthSelectedAsync" disabled="@EditSaving">
                     @for (int m = 1; m <= 12; m++)
                     {
                         var _m = m;
                         <option value="@_m" disabled="@EditMonthDisabled(_m)">@ConversionUtils.MonthName(_m)</option>
                     }
                 </select>
-                <select class="form-select form-select-sm @(!EditStartDateValid ? "is-invalid" : "")" @bind="_editStartYear" @bind:after="OnYearChangedAsync" disabled="@EditSaving">
+                <select class="form-select form-select-sm @(!EditStartDateValid ? "is-invalid" : "")" value="@StartYear" @onchange="OnYearSelectedAsync" disabled="@EditSaving">
                     @for (int y = EditEarliestStart.Year; y <= GameSessionService.GameEndYear; y++)
                     {
                         var _y = y;
@@ -23,7 +23,13 @@
                     }
                 </select>
             </div>
-            @if (ConstructionTime > 0)
+            @if (_movedFor is not null)
+            {
+                <span class="text-warning">
+                    Start date moved to @EditEarliestStart.ToString("MMM yyyy"), the earliest possible@(ConstructionTime > 0 ? $" with min. {ConstructionTime} month{(ConstructionTime == 1 ? "" : "s")} construction" : "")
+                </span>
+            }
+            else if (ConstructionTime > 0)
             {
                 <span class="@(!EditStartDateValid ? "text-danger" : "text-white-50")">
                     Min. @(ConstructionTime) month@(ConstructionTime == 1 ? "" : "s") construction — earliest @EditEarliestStart.ToString("MMM yyyy")

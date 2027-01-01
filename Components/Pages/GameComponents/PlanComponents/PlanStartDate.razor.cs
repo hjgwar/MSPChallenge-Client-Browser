@@ -8,63 +8,46 @@ public partial class PlanStartDate : GameComponentBase
     [Parameter] public Plan? Plan { get; set; }
     [Parameter] public bool EditSaving { get; set; }
     [Parameter] public int ConstructionTime { get; set; }
-    [Parameter] public EventCallback<int> StartMonthChanged { get; set; }
-    [Parameter] public EventCallback<int> StartYearChanged { get; set; }
+    /// <summary>The date being edited; owned by PlanDetails, which is what gets saved.</summary>
+    [Parameter] public int StartYear { get; set; }
+    [Parameter] public int StartMonth { get; set; }
+    [Parameter] public EventCallback<(int Year, int Month)> StartDateChanged { get; set; }
 
-    private int _editStartMonth = 1;
-    private int _editStartYear = 2020;
-    // Track which plan we last initialised from so that normal Blazor re-renders
-    // during editing don't overwrite the user's in-progress selection.
-    private int? _lastInitialisedPlanId;
+    // Set while the date shown was moved here automatically, so the player is told about it.
+    private (int? PlanId, int ConstructionTime)? _movedFor;
 
-    protected override void OnParametersSet()
+    protected override async Task OnParametersSetAsync()
     {
-        var currentPlanId = Plan?.PlanId;
+        if (!GameUIStateService.EditMode || (_movedFor is { } moved && moved != (Plan?.PlanId, ConstructionTime)))
+            _movedFor = null;
 
-        // Only reinitialise when the plan identity changes (e.g. switching plans,
-        // entering edit mode for the first time, or mounting for a brand-new plan).
-        if (currentPlanId == _lastInitialisedPlanId) return;
-        _lastInitialisedPlanId = currentPlanId;
+        var earliest = EditEarliestStart;
+        // A date past the end of the game can't be offered, so that case stays an error.
+        if (!GameUIStateService.EditMode || EditSaving || EditStartDateValid || earliest.Year > GameSessionService.GameEndYear)
+            return;
 
-        var baseDate = new DateTime(GameSessionService.GameStartYear, 1, 1);
-        var monthsToAdd = Plan?.StartDate ?? 0;
-
-        // Clamp months to prevent DateTime overflow (valid range: years 1-9999)
-        monthsToAdd = Math.Clamp(monthsToAdd, -120000, 120000);
-
-        try
-        {
-            var startDate = baseDate.AddMonths(monthsToAdd);
-            _editStartMonth = startDate.Month;
-            _editStartYear = startDate.Year;
-        }
-        catch (ArgumentOutOfRangeException)
-        {
-            // If still out of range, fall back to game start date
-            _editStartMonth = 1;
-            _editStartYear = GameSessionService.GameStartYear;
-        }
+        _movedFor = (Plan?.PlanId, ConstructionTime);
+        await StartDateChanged.InvokeAsync((earliest.Year, earliest.Month));
     }
 
-    public int GetStartMonth()
+    private Task OnMonthSelectedAsync(ChangeEventArgs e) => SelectAsync(StartYear, int.Parse((string)e.Value!));
+
+    private Task OnYearSelectedAsync(ChangeEventArgs e) => SelectAsync(int.Parse((string)e.Value!), StartMonth);
+
+    private Task SelectAsync(int year, int month)
     {
-        return (_editStartYear - GameSessionService.GameStartYear) * 12 + _editStartMonth - 1;
+        _movedFor = null;
+        return StartDateChanged.InvokeAsync((year, month));
     }
-
-    // Called via @bind:after on the month <select> to propagate the new value to PlanDetails.
-    private async Task OnMonthChangedAsync() => await StartMonthChanged.InvokeAsync(_editStartMonth);
-
-    // Called via @bind:after on the year <select> to propagate the new value to PlanDetails.
-    private async Task OnYearChangedAsync() => await StartYearChanged.InvokeAsync(_editStartYear);
 
     private DateTime EditEarliestStart =>
         new DateTime(GameSessionService.GameStartYear, 1, 1).AddMonths(GameSessionService.GameCurrentMonth + Math.Max(ConstructionTime, 1));
 
     private bool EditStartDateValid =>
-        _editStartYear > EditEarliestStart.Year ||
-        (_editStartYear == EditEarliestStart.Year && _editStartMonth >= EditEarliestStart.Month);
+        StartYear > EditEarliestStart.Year ||
+        (StartYear == EditEarliestStart.Year && StartMonth >= EditEarliestStart.Month);
 
     // For the month <select>: months 1-12, but disable months before minimum when on the earliest year
     private bool EditMonthDisabled(int m) =>
-        _editStartYear == EditEarliestStart.Year && m < EditEarliestStart.Month;
+        StartYear == EditEarliestStart.Year && m < EditEarliestStart.Month;
 }
