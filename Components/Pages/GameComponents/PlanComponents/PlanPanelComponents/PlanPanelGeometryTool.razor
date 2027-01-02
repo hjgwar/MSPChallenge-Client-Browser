@@ -11,6 +11,13 @@
             <CancelIcon Width="18" Height="18"/>
         </button>
     </div>
+    <div class="small text-white-50 px-2 pt-2">
+        Press and hold empty map, then drag, to select several.
+        @if (Parent?.GeometrySelectionCount > 1)
+        {
+            <div class="fw-semibold text-warning mt-1">@Parent.GeometrySelectionCount selected</div>
+        }
+    </div>
     @if (_geoToolLayer?.TypeDefs.Count > 0)
     {
         <div class="p-2 border-bottom border-light border-opacity-10 overflow-y-auto">
@@ -21,17 +28,19 @@
                 var _gtDef = _geoToolLayer.TypeDefs[i];
                 @if (_isMultiType)
                 {
-                    var _isChecked = (Parent?._geometryToolTypeIndex & (1 << _gtIdx)) != 0;
+                    var _checkedTypes = GeometryTypes.Parse(Parent?.GeometryToolShownTypes);
+                    var _isChecked = _checkedTypes.Contains(_gtIdx);
                     <label class="btn btn-outline-light d-flex align-items-center gap-2 w-100 text-start py-1 px-2 lh-sm @(_isChecked ? "fw-semibold text-light" : "")">
                         <input class="form-check-input m-0 flex-shrink-0" type="checkbox" checked="@_isChecked"
-                                @onchange="@(async () => await ToggleGeometryTypeBitAsync(_gtIdx))" />
+                                disabled="@(_isChecked && _checkedTypes.Count == 1)"
+                                @onchange="@(async () => await ToggleGeometryTypeAsync(_gtIdx))" />
                         <span class="geometry-type-dot rounded-circle flex-shrink-0" style="background:@_gtDef.Color"></span>
                         <span>@_gtDef.Label</span>
                     </label>
                 }
                 else
                 {
-                    bool _isSelected = _gtIdx == Parent?._geometryToolTypeIndex;
+                    bool _isSelected = GeometryTypes.Format([_gtIdx]) == Parent?.GeometryToolShownTypes;
                     <label class="btn btn-outline-light d-flex align-items-center gap-2 w-100 text-start py-1 px-2 lh-sm @(_isSelected ? "fw-semibold text-light" : "")">
                         <input class="form-check-input m-0 flex-shrink-0" type="radio" name="geo_type_@(LayerId)" value="@_gtIdx"
                                 checked="@_isSelected"
@@ -83,27 +92,28 @@
                 <span>Redo</span>
             </button>
         </div>
-        <div class="col">
-            @if (Parent?._geometryToolSelectedIsMarkedForDeletion == true)
-            {
+        @if (Parent?.CanRestoreSelection == true)
+        {
+            <div class="col">
                 <button class="btn btn-outline-success d-flex flex-column align-items-center gap-1 w-100 py-2 px-1"
                         type="button" title="Restore selected geometry from deletion"
-                        disabled="@(Parent?._geometryToolSelectedFeatureId is null)"
                         @onclick="RestoreSelectedGeometryAsync">
                     <RestoreIcon Width="18" Height="18" />
                     <span>Restore</span>
                 </button>
-            }
-            else
-            {
+            </div>
+        }
+        @if (Parent?.CanRestoreSelection != true || Parent.CanDeleteSelection)
+        {
+            <div class="col">
                 <button class="btn btn-outline-danger d-flex flex-column align-items-center gap-1 w-100 py-2 px-1"
                         type="button" title="Delete selected geometry"
-                        disabled="@(Parent?._geometryToolSelectedFeatureId is null)"
+                        disabled="@(Parent?.CanDeleteSelection != true)"
                         @onclick="DeleteSelectedGeometryAsync">
                     <TrashcanIcon Width="18" Height="18" />
                     <span>Delete</span>
                 </button>
-            }
-        </div>
+            </div>
+        }
     </div>
 </div>

@@ -28,8 +28,9 @@
                            Plan="@_detailPlan" 
                            EditSaving="@_editSaving"
                            ConstructionTime="@GetConstructionTime()"
-                           StartMonthChanged="@OnStartMonthChanged"
-                           StartYearChanged="@OnStartYearChanged" />
+                           StartYear="@_editStartYear"
+                           StartMonth="@_editStartMonth"
+                           StartDateChanged="@OnStartDateChanged" />
             <PlanState @ref="PlanStateInstance" Plan="@_detailPlan" SelectedPlanApprovalRequired="_selectedPlanApprovalRequired" SelectedPlanIssues="@_selectedPlanIssues" OnSubPanelOpening="CloseAllSubPanels" />
         </div>
     </details>
@@ -50,6 +51,9 @@
                           EditSaving="@_editSaving"
                           @bind-EditPolicyTypes="_editPolicyTypes"
                           FishingDraft="@_fishingDraft"
+                          ShippingDraft="@_shippingDraft"
+                          OnShippingDraftChanged="@OnShippingDraftChanged"
+                          EditPlanLayerIds="@_editPlanLayerIds"
                           EditStartDate="@EditStartDate"
                           OnSubPanelOpening="CloseAllSubPanels" />
         </div>
@@ -109,5 +113,6 @@
                  EditPlanLayerIds="@_editPlanLayerIds"
                  EditPolicyTypes="@_editPolicyTypes"
                  FishingDraft="@_fishingDraft"
+                 ShippingDraft="@_shippingDraft"
                  OnSaveError="@OnSaveError"
                  OnSavingChanged="@OnSavingChanged" />

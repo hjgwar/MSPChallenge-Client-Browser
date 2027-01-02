@@ -108,7 +108,8 @@ public partial class PlanIssues : GameComponentBase, IDisposable
                     sourceLayer,
                     geometry,
                     isNewGeometry,
-                    plan.StartDate);
+                    plan.StartDate,
+                    plan.PlanId);
                 selectedPlanIssues.AddRange(geometryIssues);
             }
         }
@@ -130,7 +131,8 @@ public partial class PlanIssues : GameComponentBase, IDisposable
         Layer? sourceLayer,
         PlanGeometryItem geometry,
         bool isNewGeometry,
-        int planStartDate)
+        int planStartDate,
+        int planId)
     {
         if (rules.Count == 0 || geometry.Coordinates.Count == 0)
             return [];
@@ -146,7 +148,7 @@ public partial class PlanIssues : GameComponentBase, IDisposable
         foreach (var rule in rules)
         {
             if (!RuleLayerMatches(rule.StartLayer, sourceLayer)
-                || !RestrictionTypeMatches(rule.StartType, geometry.TypeIndex, sourceLayer))
+                || !RestrictionTypeMatches(rule.StartType, geometry.Types, sourceLayer))
                 continue;
 
             var targetLayer = FindLayerByRuleName(rule.EndLayer);
@@ -155,14 +157,14 @@ public partial class PlanIssues : GameComponentBase, IDisposable
             if (targetLayer is null || targetLayer.IsRaster)
                 continue;
 
-            var targetGeometries = GameSessionService.GetProjectedLayerGeometries(targetLayer.LayerId, planStartDate);
+            var targetGeometries = GameSessionService.GetProjectedLayerGeometries(targetLayer.LayerId, planStartDate, planId);
             var constraintSort = NormaliseConstraintSort(rule.Sort);
             var sourceMarker = GeometryUtils.GetGeometryCenter(geometry.Coordinates);
             var overlapFound = false;
 
             foreach (var targetGeometry in targetGeometries)
             {
-                if (!RestrictionTypeMatches(targetType, targetGeometry.TypeIndex, targetLayer))
+                if (!RestrictionTypeMatches(targetType, targetGeometry.Types, targetLayer))
                     continue;
 
                 if (!GeometryUtils.HasOverlap(sourceLayer.GeoType, geometry.Coordinates, targetLayer.GeoType, targetGeometry.Coordinates))
@@ -268,6 +270,10 @@ public partial class PlanIssues : GameComponentBase, IDisposable
             || normalizedRuleLayer.Contains(layerName, StringComparison.Ordinal)
             || normalizedRuleLayer.Contains(displayName, StringComparison.Ordinal);
     }
+
+    /// <summary>As in Unity, geometry with several types counts as each one of them.</summary>
+    private static bool RestrictionTypeMatches(string? ruleType, string geometryTypes, Layer? layer) =>
+        GeometryTypes.Parse(geometryTypes).Any(type => RestrictionTypeMatches(ruleType, type, layer));
 
     private static bool RestrictionTypeMatches(string? ruleType, int actualTypeIndex, Layer? layer)
     {

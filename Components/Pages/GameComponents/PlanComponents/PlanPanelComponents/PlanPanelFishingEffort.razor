@@ -16,28 +16,27 @@
         }
         else
         {
-            var efforts = GetEfforts();
+            FishingEfforts? efforts = GetEfforts();
 
-            @foreach (var fleet in GameSessionService.FishingFleets)
+            @foreach (FishingFleetInfo fleet in GameSessionService.FishingFleets)
             {
-                var baselineEfforts = efforts.Baseline[fleet.GearType];
-                var fleetEfforts = efforts.Planned[fleet.GearType];
-                var totalEffortPct = Math.Min(100.0, fleetEfforts.Values.Sum() * 100.0);
+                Dictionary<int, double>? baselineEfforts = efforts.Baseline[fleet.GearType];
+                Dictionary<int, double>? fleetEfforts = efforts.Planned[fleet.GearType];
+                double totalEffortPct = Math.Min(100.0, fleetEfforts.Values.Sum() * 100.0);
 
                 <details class="panel-collapsible-section fishing-fleet-section">
                     <summary class="panel-collapsible-section-hdr fishing-fleet-summary">
-                        <span class="fishing-fleet-name text-truncate" title="@fleet.Name">@fleet.Name</span>
+                        <span class="text-truncate" title="@fleet.Name">@fleet.Name</span>
                         <div class="progress-stacked fishing-fleet-bar flex-shrink-0">
-                            @foreach (var countryId in fleet.CountryIds)
+                            @foreach (Country country in GameSessionService.Countries)
                             {
-                                var pct = fleetEfforts.GetValueOrDefault(countryId) * 100.0;
+                                double pct = fleetEfforts.GetValueOrDefault(country.Id) * 100.0;
                                 if (pct <= 0.01) continue;
-                                var color = GetCountryColor(countryId);
-                                var widthCss = FormatCssPercent(pct);
+                                string? widthCss = FormatCssPercent(pct);
                                 <div class="progress" role="progressbar"
-                                     aria-label="@($"{GetCountryName(countryId)}: {FormatPercent(pct)}%")"
+                                     aria-label="@($"{country.Name}: {FormatPercent(pct)}%")"
                                      style="@($"width: {widthCss}%;")">
-                                    <div class="progress-bar" style="@($"background-color: {color};")"></div>
+                                    <div class="progress-bar" style="@($"background-color: {country.Color};")"></div>
                                 </div>
                             }
                         </div>
@@ -50,35 +49,23 @@
                     @if (GameUIStateService.EditMode)
                     {
                         <div class="fishing-fleet-rows d-flex flex-column gap-1 px-2 pb-2">
-                            @foreach (var countryId in fleet.CountryIds)
+                            @foreach (Country country in GameSessionService.Countries)
                             {
-                                var countryName = GetCountryName(countryId);
-                                var countryColor = GetCountryColor(countryId);
-                                var baselinePct = baselineEfforts[countryId] * 100.0;
-                                var currentPct = fleetEfforts.GetValueOrDefault(countryId) * 100.0;
+                                double baselinePct = baselineEfforts[country.Id] * 100.0;
+                                double currentPct = fleetEfforts.GetValueOrDefault(country.Id) * 100.0;
 
                                 <div class="fishing-effort-row d-flex align-items-center gap-2">
-                                    <span class="user-dot" style="@($"background: {countryColor};")"></span>
-                                    <span class="fishing-effort-country text-truncate" title="@countryName">@countryName</span>
-                                    <div class="input-group input-group-sm fishing-effort-input-group flex-shrink-0">
-                                        <input type="number"
-                                               class="form-control form-control-sm text-end fishing-effort-input"
-                                               min="0"
-                                               max="100"
-                                               step="0.01"
-                                               value="@FormatInputValue(currentPct)"
-                                               aria-label="@($"{fleet.Name} - {countryName} effort percent")"
-                                               @onchange="@(e => OnNumericInputChanged(fleet.GearType, countryId, e))" />
-                                        <span class="input-group-text fishing-effort-unit px-1">%</span>
-                                    </div>
+                                    <span class="user-dot" style="@($"background: {country.Color};")"></span>
+                                    <span class="w-25 text-truncate" title="@country.Name">@country.Name</span>
                                     <BaselineRangeSlider Value="@currentPct"
+                                                         ValueUnit="%"
                                                          BaselineValue="@baselinePct"
                                                          Min="0"
                                                          Max="100"
                                                          Step="0.01"
-                                                         AriaLabel="@($"{fleet.Name} - {countryName} effort slider")"
+                                                         AriaLabel="@($"{fleet.Name} - {country.Name} effort slider")"
                                                          BaselineLabel="@($"Baseline: {FormatPercent(baselinePct)}%")"
-                                                         ValueChanged="@(v => OnEffortPercentChanged(fleet.GearType, countryId, v))" />
+                                                         ValueChanged="@(v => OnEffortPercentChanged(fleet.GearType, country.Id, v))" />
                                 </div>
                             }
                         </div>
@@ -95,22 +82,20 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @foreach (var countryId in fleet.CountryIds)
+                                    @foreach (Country country in GameSessionService.Countries)
                                     {
-                                        var countryName = GetCountryName(countryId);
-                                        var countryColor = GetCountryColor(countryId);
-                                        var baselinePct = baselineEfforts[countryId] * 100.0;
-                                        var currentPct = fleetEfforts.GetValueOrDefault(countryId) * 100.0;
-                                        var delta = currentPct - baselinePct;
-                                        var plannedClass = delta > 0.005 ? "text-success fw-semibold"
+                                        double baselinePct = baselineEfforts[country.Id] * 100.0;
+                                        double currentPct = fleetEfforts.GetValueOrDefault(country.Id) * 100.0;
+                                        double delta = currentPct - baselinePct;
+                                        string? plannedClass = delta > 0.005 ? "text-success fw-semibold"
                                                          : delta < -0.005 ? "text-danger fw-semibold"
                                                          : "";
 
                                         <tr>
                                             <td class="text-nowrap pe-2">
                                                 <div class="d-flex align-items-center gap-2">
-                                                    <span class="user-dot" style="@($"background: {countryColor};")"></span>
-                                                    <span class="text-truncate" title="@countryName">@countryName</span>
+                                                    <span class="user-dot" style="@($"background: {country.Color};")"></span>
+                                                    <span class="text-truncate" title="@country.Name">@country.Name</span>
                                                 </div>
                                             </td>
                                             <td class="text-end text-nowrap text-white-50">@FormatPercent(baselinePct) %</td>

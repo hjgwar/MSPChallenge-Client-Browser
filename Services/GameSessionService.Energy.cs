@@ -61,7 +61,7 @@ public sealed partial class GameSessionService
     /// <summary>
     /// Parses one plan policy entry's "grids" array (only meaningful when its policy_type is
     /// "energy"). Called from the plan-parsing loop in GameSessionService.cs alongside the existing
-    /// PolicyNames/PolicyTypes parsing.
+    /// PolicyTypes parsing.
     /// </summary>
     private static List<EnergyGridDefinition> ParseEnergyGrids(JsonElement policyEl)
     {

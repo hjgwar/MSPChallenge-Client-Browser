@@ -1,0 +1,21 @@
+.shipping-safety-zone-panel {
+    width: 520px;
+    max-width: min(520px, calc(100vw - 5rem));
+}
+
+.shipping-safety-zone-input {
+    width: 100px;
+}
+
+.shipping-safety-zone-section {
+    border-bottom: var(--glass-sep);
+}
+
+.shipping-safety-zone-section:last-child {
+    border-bottom: none;
+}
+
+.shipping-safety-zone-summary {
+    gap: 0.5rem;
+    padding: 0.35rem 0.25rem;
+}

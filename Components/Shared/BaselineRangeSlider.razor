@@ -1,3 +1,14 @@
+<div class="input-group input-group-sm baseline-range-slider-input-group flex-shrink-0">
+    <input type="number"
+            class="form-control form-control-sm text-end baseline-range-slider-input"
+            min="@FormatInvariant(Min)"
+            max="@FormatInvariant(Max)"
+            step="@FormatInvariant(Step)"
+            value="@FormatInvariant(ClampedValue)"
+            aria-label="@AriaLabel"
+            @onchange="@HandleInputAsync" />
+    <span class="input-group-text baseline-range-slider-unit px-1">@ValueUnit</span>
+</div>
 <div class="baseline-slider position-relative d-flex align-items-center flex-grow-1" style="@CssVars">
     <div class="baseline-slider-fill" aria-hidden="true"></div>
     @if (HasDelta)

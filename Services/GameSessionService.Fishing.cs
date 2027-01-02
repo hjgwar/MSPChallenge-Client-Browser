@@ -30,8 +30,7 @@ public partial class GameSessionService
         var planId = plan is { PlanId: > 0 } ? plan.PlanId : int.MaxValue;
 
         var previousPlans = _plans
-            .Where(p => p.State != PlanState.DELETED && p.PlanId != planId &&
-                        (p.StartDate < startDate || (p.StartDate == startDate && p.PlanId < planId)))
+            .Where(p => p.State != PlanState.DELETED && PlanPrecedes(p, startDate, planId))
             .OrderBy(p => p.StartDate)
             .ThenBy(p => p.PlanId);
 

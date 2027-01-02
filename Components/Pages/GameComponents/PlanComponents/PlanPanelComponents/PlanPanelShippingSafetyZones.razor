@@ -1,0 +1,80 @@
+@inherits GameComponentBase
+@using MSPChallenge_Client_Browser.Components.Icons
+@using MSPChallenge_Client_Browser.Components.Shared
+
+<div class="panel panel-side shipping-safety-zone-panel">
+    <div class="panel-title panel-side-header">
+        Shipping Safety Zones
+        <button class="panel-close-btn" type="button" title="Close" @onclick="OnClose">
+            <CancelIcon Width="18" Height="18" />
+        </button>
+    </div>
+    <div class="panel-content panel-side-body">
+        @if (Layers.Count == 0)
+        {
+            <div class="panel-side-empty">You first need to add one or more layers to this plan before you can define shipping safety zones around their areas.</div>
+        }
+        else if (GameUIStateService.EditMode)
+        {
+            var _zones = GameSessionService.GetShippingSafetyZones(Plan!, Draft, Layers.Select(l => l.LayerId));
+            var _countries = GameSessionService.GetShippingZoneCountries(Plan!).ToList();
+            foreach (var _layer in Layers)
+            {
+                for (int i = 0; i < _layer.TypeDefs.Count; i++)
+                {
+                    var _typeId = i;
+                    <details class="panel-collapsible-section shipping-safety-zone-section" @key="@($"{_layer.LayerId}:{_typeId}")">
+                        <summary class="panel-collapsible-section-hdr shipping-safety-zone-summary">
+                            @_layer.DisplayName (@_layer.TypeDefs[_typeId].Label)
+                        </summary>
+                        @foreach (var _country in _countries)
+                        {
+                            var _planned = ToKilometres(_zones.Planned[_country.Id][_layer.LayerId][_typeId]);
+                            var _baseline = ToKilometres(_zones.Baseline[_country.Id][_layer.LayerId][_typeId]);
+                            <div class="d-flex align-items-center gap-2 px-2 pb-2" @key="_country.Id">
+                                <span class="user-dot" style="@($"background: {_country.Color};")"></span>
+                                <span class="w-25 text-truncate" title="@_country.Name">@_country.Name</span>
+                                <BaselineRangeSlider Value="@_planned"
+                                                     ValueUnit="km"
+                                                     BaselineValue="@_baseline"
+                                                     BaselineLabel="@($"Current: {_baseline:0.##} km")"
+                                                     Min="0"
+                                                     Max="10"
+                                                     Step="0.01"
+                                                     AriaLabel="@($"Safety zone of {_country.Name} around {_layer.DisplayName} ({_layer.TypeDefs[_typeId].Label})")"
+                                                     ValueChanged="@(v => OnRestrictionSizeChanged(_layer.LayerId, _typeId, _country.Id, v))" />
+                            </div>
+                        }
+                    </details>
+                }
+            }
+        }
+        else if (Plan!.ShippingSafetyZones.Count == 0)
+        {
+            <div class="panel-side-empty">No shipping safety zones have been defined in this plan.</div>
+        }
+        else
+        {
+            foreach (PlanShippingSafetyZone zone in Plan.ShippingSafetyZones)
+            {
+                Layer? layer = GameSessionService.LayerEntries.FirstOrDefault(l => l.LayerId == zone.LayerId);
+                if (layer is null || zone.TypeId < 0 || zone.TypeId >= layer.TypeDefs.Count) continue;
+                TypeDef typeDef = layer.TypeDefs[zone.TypeId];
+                Country? country = GameSessionService.Countries.FirstOrDefault(c => c.Id == zone.CountryId);
+                var _km = ToKilometres(zone.RestrictionSize);
+                <div class="d-flex flex-column gap-1 px-2 pb-2">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="user-dot" style="@($"background: {country?.Color};")"></span>
+                        <span class="text-truncate" title="@country?.Name">@country?.Name</span>
+                        <span>@layer.DisplayName (@typeDef.Label)</span>
+                    </div>
+                    <div class="progress" role="progressbar" aria-valuenow="@_km.ToString(System.Globalization.CultureInfo.InvariantCulture)" aria-valuemin="0" aria-valuemax="10">
+                        <div class="progress-bar" style="background: #007bff; width: @((_km * 10).ToString(System.Globalization.CultureInfo.InvariantCulture))%;">
+                            @_km km
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+    </div>
+</div>

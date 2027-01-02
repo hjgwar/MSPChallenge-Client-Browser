@@ -11,25 +11,10 @@ public sealed record PolicySetting(
 public sealed record PlanFishingEffort(int GearType, int CountryId, double EffortWeight);
 
 /// <summary>Unsaved fishing effort edits of the plan being edited.</summary>
-public sealed class FishingEffortDraft
+public sealed class FishingEffortDraft: PolicyDraft<int, Dictionary<int, double>>
 {
     /// <summary>Only the values changed in this edit session (gear type -> country id -> weight 0..1).</summary>
-    public Dictionary<int, Dictionary<int, double>> Changes { get; } = [];
-
-    /// <summary>Set when the fishing policy was removed, so the plan's saved values no longer apply.</summary>
-    public bool DiscardsPlanValues { get; private set; }
-
-    public void Clear()
-    {
-        Changes.Clear();
-        DiscardsPlanValues = false;
-    }
-
-    public void Discard()
-    {
-        Changes.Clear();
-        DiscardsPlanValues = true;
-    }
+    public override Dictionary<int, Dictionary<int, double>> Changes { get; } = [];
 }
 
 /// <summary>Fishing effort weights per gear type and country, before a plan and including its own values.</summary>
@@ -43,3 +28,61 @@ public sealed record FishingFleetInfo(
     string Name,
     int CountryId,
     IReadOnlyList<int> CountryIds);
+
+public sealed record ShippingSafetyZones(
+    Dictionary<int, Dictionary<string, Dictionary<int, double>>> Baseline,
+    Dictionary<int, Dictionary<string, Dictionary<int, double>>> Planned);    
+
+public sealed record PlanShippingSafetyZone(
+    int CountryId,
+    string LayerId,
+    int TypeId,
+    double RestrictionSize);
+
+/// <summary>Unsaved shipping safety zone edits of the plan being edited.</summary>
+public sealed class ShippingSafetyZoneDraft: PolicyDraft<int, Dictionary<string, Dictionary<int, double>>>
+{
+    /// <summary>Only the values changed in this edit session (country id -> layer id (as string) -> type id -> restriction size 0..1).</summary>
+    public override Dictionary<int, Dictionary<string, Dictionary<int, double>>> Changes { get; } = [];
+
+    /// <summary>Layers removed from the plan in this edit session; the plan's saved zones for them are dropped.</summary>
+    public HashSet<string> DiscardedLayers { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public void Set(int countryId, string layerId, int typeId, double size)
+    {
+        if (!Changes.TryGetValue(countryId, out var layers))
+            Changes[countryId] = layers = [];
+        if (!layers.TryGetValue(layerId, out var types))
+            layers[layerId] = types = [];
+        types[typeId] = size;
+    }
+
+    public void DiscardLayer(string layerId)
+    {
+        DiscardedLayers.Add(layerId);
+        foreach (var layers in Changes.Values)
+            layers.Remove(layerId);
+    }
+
+    public override void Clear()
+    {
+        base.Clear();
+        DiscardedLayers.Clear();
+    }
+}
+
+public abstract class PolicyDraft<TKey, TValue> where TKey : notnull
+{
+    public abstract Dictionary<TKey, TValue> Changes { get; }
+    public bool DiscardsPlanValues { get; private set; }
+    public virtual void Clear()
+    {
+        Changes.Clear();
+        DiscardsPlanValues = false;
+    }
+    public void Discard()
+    {
+        Changes.Clear();
+        DiscardsPlanValues = true;
+    }
+}

@@ -6,7 +6,7 @@
     {
         <PlanPanelIssues Map="@Map" SelectedPlanIssues="@SelectedPlanIssues" OnClose="@TogglePlanIssuesPanel"/>
     }
-    <button class="link-light link-opacity-75 link-opacity-100-hover d-flex align-items-center gap-2 w-100 bg-transparent border-0 p-0 text-start lh-sm" type="button" @onclick="TogglePlanIssuesPanel">
+    <button class="btn btn-outline-light d-flex align-items-center gap-2 w-100 text-start py-1 px-2 lh-sm @(_planIssuesOpen ? "active" : "")" type="button" @onclick="TogglePlanIssuesPanel">
         <WarningIcon />
         @if (SelectedPlanIssueCount == 0)
         {

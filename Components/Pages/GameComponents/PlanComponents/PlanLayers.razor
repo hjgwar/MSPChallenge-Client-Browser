@@ -37,14 +37,14 @@
     {
         if (_displayedLayers.Count == 0)
         {
-            <div class="d-flex align-items-center gap-2 text-light text-opacity-75 lh-sm">
+            <div class="d-flex align-items-center gap-2 text-light text-opacity-75 lh-sm ms-2">
                 <LayersIcon />
                 <span>No data layers</span>
             </div>
         }
         @foreach (var lname in _displayedLayers)
         {
-            <div class="d-flex align-items-center gap-2 text-light text-opacity-75 lh-sm">
+            <div class="d-flex align-items-center gap-2 text-light text-opacity-75 lh-sm ms-2">
                 <LayersIcon />
                 <span>@lname</span>
             </div>

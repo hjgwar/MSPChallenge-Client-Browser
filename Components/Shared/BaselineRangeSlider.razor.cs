@@ -6,6 +6,7 @@ namespace MSPChallenge_Client_Browser.Components.Shared;
 public partial class BaselineRangeSlider : ComponentBase
 {
     [Parameter] public double Value { get; set; }
+    [Parameter] public string ValueUnit { get; set; } = "";
     [Parameter] public EventCallback<double> ValueChanged { get; set; }
     [Parameter] public double? BaselineValue { get; set; }
     [Parameter] public double Min { get; set; } = 0;

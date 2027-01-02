@@ -24,9 +24,7 @@ public partial class MapViewPort : IDisposable
 
     protected override void OnInitialized() => GameSessionService.Changed += OnGameStateChanged;
 
-    public void Dispose() => GameSessionService.Changed -= OnGameStateChanged;
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    public void Dispose() => GameSessionService.Changed -= OnGameStateChanged;protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender)
             return;
@@ -37,7 +35,11 @@ public partial class MapViewPort : IDisposable
 
     private void OnGameStateChanged()
     {
-        if (MapJSModule is null || _sentEnergyOutputVersion == GameSessionService.EnergyOutputVersion) return;
+        if (MapJSModule is null) return;
+        // Queued on the component's context, so the change that raised this is complete.
+        _ = InvokeAsync(() => SendShippingZonesAsync(BuildShippingZonePayload()));
+
+        if (_sentEnergyOutputVersion == GameSessionService.EnergyOutputVersion) return;
         // Snapshot on the calling thread (the one that applied the update) so the dictionary
         // can't change underneath us, then hop to the component's context to talk to JS.
         var (version, payload) = BuildEnergyOutputPayload();
@@ -74,6 +76,41 @@ public partial class MapViewPort : IDisposable
         catch (JSDisconnectedException) { /* circuit already gone */ }
     }
 
+    private Plan? _zonePlan;
+    private ShippingSafetyZoneDraft? _zoneDraft;
+    private string? _sentShippingZones;
+
+    /// <summary>The plan being viewed or edited, as provided by PlanDetails, whose zones the map shows.</summary>
+    public Task SetShippingZonePlanAsync(Plan plan, ShippingSafetyZoneDraft? draft)
+    {
+        (_zonePlan, _zoneDraft) = (plan, draft);
+        return SendShippingZonesAsync(BuildShippingZonePayload());
+    }
+
+    private string BuildShippingZonePayload()
+    {
+        var viewingPlan = GameUIStateService.SelectedPlanId.HasValue || GameUIStateService.EditMode;
+        if (!viewingPlan || _zonePlan is null)
+            return GameSessionService.BuildShippingZoneOverlay(null, null, GameUIStateService.ViewingTimeMonth);
+
+        // "Original" shows the situation before the plan's own changes.
+        return GameUIStateService.PlanViewMode == PlanViewMode.Original && !GameUIStateService.EditMode
+            ? GameSessionService.BuildShippingZoneOverlay(_zonePlan with { ShippingSafetyZones = [] }, null)
+            : GameSessionService.BuildShippingZoneOverlay(_zonePlan, _zoneDraft);
+    }
+
+    private async Task SendShippingZonesAsync(string payload)
+    {
+        if (MapJSModule is null || payload == _sentShippingZones) return;
+
+        try
+        {
+            await MapJSModule.InvokeVoidAsync("setShippingZones", payload);
+            _sentShippingZones = payload;
+        }
+        catch (JSDisconnectedException) { /* circuit already gone */ }
+    }
+
     // Public method for UI components
     public Task ToggleLayerAsync(Layer entry, bool visible) 
         => ToggleLayerInternalAsync(entry, visible, skipProjection: false);
@@ -99,7 +136,7 @@ public partial class MapViewPort : IDisposable
                     : null;
 
                 if (viewedPlan is not null)
-                    await ApplyPlanProjectionAsync(viewedPlan.StartDate, entry.LayerId, currentPlan: viewedPlan);
+                    await ApplyPlanProjectionAsync(viewedPlan, entry.LayerId);
                 else if (GameUIStateService.ViewingTimeMonth is int viewingMonth)
                     await ApplyViewingTimeProjectionAsync(viewingMonth, entry.LayerId);
                 else
@@ -181,20 +218,18 @@ public partial class MapViewPort : IDisposable
     }
 
     /// <summary>
-    /// Computes and sends the world-state projection to the map for all earlier finalised plans
-    /// relative to <paramref name="planStartDate"/>.
+    /// Computes and sends the world-state projection to the map for all finalised plans before
+    /// <paramref name="plan"/>, and hides the base geometry that the plan itself modifies.
     /// Pass <paramref name="singleLayerId"/> to restrict processing to one layer — used when
     /// the user activates a layer from the panel while a plan is already selected.
-    /// Pass <paramref name="currentPlan"/> to also hide base geometry that the current plan modifies.
     /// </summary>
-    public async Task ApplyPlanProjectionAsync(int planStartDate, string? singleLayerId = null, Plan? currentPlan = null)
+    public async Task ApplyPlanProjectionAsync(Plan plan, string? singleLayerId = null)
     {
-        // Prior finalised plans' hide/add contributions are cached per cutoff month in
-        // GameSessionService (invalidated whenever plan data changes), so switching between
-        // already-viewed plans/cutoffs during a long session no longer re-walks the full
-        // plan history each time.
-        var projection = GameSessionService.GetFinalizedPlansProjection(planStartDate);
-        await SendProjectionToMapAsync(projection, singleLayerId, currentPlan);
+        // Prior finalised plans' hide/add contributions are cached in GameSessionService
+        // (invalidated whenever plan data changes), so switching between already-viewed plans
+        // during a long session no longer re-walks the full plan history each time.
+        var projection = GameSessionService.GetFinalizedPlansProjection(plan.StartDate, plan.PlanId);
+        await SendProjectionToMapAsync(projection, singleLayerId, plan);
     }
 
     /// <summary>
@@ -210,6 +245,7 @@ public partial class MapViewPort : IDisposable
     {
         var projection = GameSessionService.GetImplementedPlansProjection();
         await SendProjectionToMapAsync(projection, singleLayerId);
+        await SendShippingZonesAsync(BuildShippingZonePayload());
     }
 
     /// <summary>
@@ -310,6 +346,7 @@ public partial class MapViewPort : IDisposable
                 geoType   = feature.GeoType,
                 id        = feature.Id,
                 typeIndex = feature.TypeIndex,
+                country   = feature.Country,
                 coords    = feature.Coordinates.ToArray()
             });
         }

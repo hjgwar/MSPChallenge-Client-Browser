@@ -22,21 +22,21 @@ public partial class PlanDetailsSave : GameComponentBase, IDisposable
     [Parameter] public HashSet<string> EditPlanLayerIds { get; set; } = [];
     [Parameter] public HashSet<string> EditPolicyTypes { get; set; } = [];
     [Parameter] public FishingEffortDraft FishingDraft { get; set; } = new();
+    [Parameter] public ShippingSafetyZoneDraft ShippingDraft { get; set; } = new();
     [Parameter] public EventCallback<string?> OnSaveError { get; set; }
     [Parameter] public EventCallback<bool> OnSavingChanged { get; set; }
 
     // ── Geometry editing state ────────────────────────────────────────────────
     private IJSObjectReference? _mapModule;
-    private string?    _geometryEditedLayerId;
-    private HashSet<string> _deletedWorldStateIds = [];
+    private IReadOnlyDictionary<string, HashSet<string>> _geometryEdits = new Dictionary<string, HashSet<string>>();
 
     // ── Save state ────────────────────────────────────────────────────────────
     private TaskCompletionSource<bool>? _editWsConfirmationTcs;
     private string? _pendingBatchGuid;
     /// <summary>Completes with the server's error message, or null when the batch succeeded.</summary>
     private TaskCompletionSource<string?>? _batchResultTcs;
-    private int     _pendingCreatePlanCallId;
-    private int     _pendingSelectPlanId;
+    private int _pendingCreatePlanCallId;
+    private int _pendingSelectPlanId;
 
     protected override void OnInitialized()
     {
@@ -59,7 +59,7 @@ public partial class PlanDetailsSave : GameComponentBase, IDisposable
             {
                 using var doc = JsonDocument.Parse(msg.RawJson);
                 var root = doc.RootElement;
-                
+
                 string? batchGuid = null;
                 if (root.TryGetProperty("header_data", out var headerData) &&
                     headerData.TryGetProperty("batch_guid", out var guidProp))
@@ -130,14 +130,10 @@ public partial class PlanDetailsSave : GameComponentBase, IDisposable
         _mapModule = mapModule;
     }
 
-    public void SetGeometryEditedLayerId(string? layerId)
+    /// <summary>The edited layers, each with the world-state features deleted on it.</summary>
+    public void SetGeometryEdits(IReadOnlyDictionary<string, HashSet<string>> geometryEdits)
     {
-        _geometryEditedLayerId = layerId;
-    }
-
-    public void SetDeletedWorldStateIds(HashSet<string> deletedIds)
-    {
-        _deletedWorldStateIds = deletedIds;
+        _geometryEdits = geometryEdits;
     }
 
     public void ClearCaches()
@@ -149,7 +145,7 @@ public partial class PlanDetailsSave : GameComponentBase, IDisposable
     {
         var isNewPlan = GameUIStateService.SelectedPlanId == 0;
         var plan = isNewPlan ? null : GameSessionService.Plans.FirstOrDefault(p => p.PlanId == GameUIStateService.SelectedPlanId);
-        
+
         if (!isNewPlan && plan is null)
         {
             await OnSaveError.InvokeAsync("Plan not found.");
@@ -162,7 +158,7 @@ public partial class PlanDetailsSave : GameComponentBase, IDisposable
         {
             if (HostEnvironment.IsDevelopment())
             {
-                Console.WriteLine($"[SavePlanAsync] Starting - IsNewPlan: {isNewPlan}, PlanId: {GameUIStateService.SelectedPlanId}, EditedLayer: {_geometryEditedLayerId ?? "(none)"}");
+                Console.WriteLine($"[SavePlanAsync] Starting - IsNewPlan: {isNewPlan}, PlanId: {GameUIStateService.SelectedPlanId}, EditedLayers: {string.Join(", ", _geometryEdits.Keys)}");
             }
 
             var requests = new List<object>();
@@ -288,6 +284,48 @@ public partial class PlanDetailsSave : GameComponentBase, IDisposable
                 });
             }
 
+            // ── Shipping safety zones (group 5) ───────────────────────────
+            var hasShipping = EditPolicyTypes.Contains("shipping");
+            var hadShipping = plan?.PolicyTypes.Contains("shipping") == true;
+            if (hasShipping || hadShipping)
+            {
+                requests.Add(new
+                {
+                    call_id = callId++,
+                    endpoint = hasShipping ? "api/Plan/SetGeneralPolicyData" : "api/Plan/DeleteGeneralPolicy",
+                    endpoint_data = hasShipping
+                        ? JsonSerializer.Serialize(new
+                        {
+                            plan_id = planIdVal,
+                            policy_data = JsonSerializer.Serialize(new { policy_type = "shipping" }),
+                        })
+                        : JsonSerializer.Serialize(new { plan_id = planIdVal, policy_type = "shipping" }),
+                    group = 5,
+                });
+
+                var zones = hasShipping
+                    ? GameSessionService.BuildShippingZoneSettings(
+                        (plan ?? new Plan()) with { StartDate = startMonthOffset }, ShippingDraft, EditPlanLayerIds)
+                    : [];
+                requests.Add(new
+                {
+                    call_id = callId++,
+                    endpoint = "api/Plan/SetRestrictionAreas",
+                    endpoint_data = JsonSerializer.Serialize(new
+                    {
+                        plan_id = planIdVal,
+                        settings = zones.Select(z => new
+                        {
+                            layer_id = int.Parse(z.LayerId),
+                            entity_type_id = z.TypeId,
+                            team_id = z.CountryId,
+                            restriction_size = z.RestrictionSize,
+                        }),
+                    }),
+                    group = 5,
+                });
+            }
+
             // ── Layer changes ─────────────────────────────────────────────
             var originalLayerIds = plan?.Layers
                                         .Select(l => l.OriginalLayerId)
@@ -329,285 +367,290 @@ public partial class PlanDetailsSave : GameComponentBase, IDisposable
                 });
             }
 
-            // ── Fetch overlay features from JS ────────────────────────────
-            OverlayFeatureDto[]? overlayItems = null;
-            if (_geometryEditedLayerId is not null && _mapModule is not null)
+            // ── Geometry changes, per edited layer still in the plan ──────
+            foreach (var (editedLayerId, deletedWorldStateIds) in _geometryEdits
+                         .Where(edit => EditPlanLayerIds.Contains(edit.Key))
+                         .ToList())
             {
-                if (HostEnvironment.IsDevelopment())
-                    Console.WriteLine($"[SavePlanAsync] Fetching overlay features for layer {_geometryEditedLayerId}...");
-
-                try
+                // ── Fetch overlay features from JS ────────────────────────────
+                OverlayFeatureDto[]? overlayItems = null;
+                if (_mapModule is not null)
                 {
-                    var overlayJson = await _mapModule.InvokeAsync<string>(
-                        "getOverlayFeaturesJson",
-                        _geometryEditedLayerId);
-
                     if (HostEnvironment.IsDevelopment())
-                        Console.WriteLine($"[SavePlanAsync] Received overlay JSON ({overlayJson?.Length ?? 0} chars)");
+                        Console.WriteLine($"[SavePlanAsync] Fetching overlay features for layer {editedLayerId}...");
 
-                    if (!string.IsNullOrEmpty(overlayJson))
+                    try
                     {
-                        overlayItems = JsonSerializer.Deserialize<OverlayFeatureDto[]>(
-                            overlayJson,
-                            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                        var overlayJson = await _mapModule.InvokeAsync<string>(
+                            "getOverlayFeaturesJson",
+                            editedLayerId);
 
                         if (HostEnvironment.IsDevelopment())
-                            Console.WriteLine($"[SavePlanAsync] Deserialized {overlayItems?.Length ?? 0} overlay items");
-                    }
-                }
-                catch (TaskCanceledException tcex)
-                {
-                    if (HostEnvironment.IsDevelopment())
-                    {
-                        Console.WriteLine($"[SavePlanAsync] JS call was canceled!");
-                        Console.WriteLine($"[SavePlanAsync] TaskCanceledException: {tcex.Message}");
-                        Console.WriteLine($"[SavePlanAsync] Stack: {tcex.StackTrace}");
-                    }
-                    throw;
-                }
-                catch (Exception jsEx)
-                {
-                    if (HostEnvironment.IsDevelopment())
-                    {
-                        Console.WriteLine($"[SavePlanAsync] JS call failed: {jsEx.GetType().Name}");
-                        Console.WriteLine($"[SavePlanAsync] Message: {jsEx.Message}");
-                    }
-                    throw;
-                }
-            }
+                            Console.WriteLine($"[SavePlanAsync] Received overlay JSON ({overlayJson?.Length ?? 0} chars)");
 
-            // ── Geometry changes (groups 5 / 10) ─────────────────────────
-            if (_geometryEditedLayerId is not null && overlayItems is not null)
-            {
-                var editedLayerId = _geometryEditedLayerId;
-                var planLayer = plan?.Layers.FirstOrDefault(l =>
-                    string.Equals(l.OriginalLayerId, editedLayerId, StringComparison.OrdinalIgnoreCase));
-
-                // planLayerVal: object (!Ref string for new layers, int for existing)
-                object? planLayerVal = null;
-                if (planLayer is not null && int.TryParse(planLayer.LayerId, out var existingLayerIdInt))
-                    planLayerVal = existingLayerIdInt;
-                else if (newLayerCallIds.TryGetValue(editedLayerId, out var newLcid))
-                    planLayerVal = $"!Ref:{newLcid}";
-
-                if (planLayerVal is not null)
-                {
-                    var planOwnGeo = new Dictionary<string, PlanGeometryItem>(StringComparer.OrdinalIgnoreCase);
-                    if (planLayer is not null)
-                        foreach (var g in planLayer.Geometry) planOwnGeo[g.Id] = g;
-
-                    // For new plans the world state is empty (plan.StartDate == 0 default), use offset
-                    int planStartDate = plan?.StartDate ?? startMonthOffset;
-                    var worldState = GameSessionService.GetProjectedLayerGeometries(editedLayerId, planStartDate);
-                    var worldStateMap = new Dictionary<string, ParsedLayerGeometry>(StringComparer.OrdinalIgnoreCase);
-                    foreach (var g in worldState) worldStateMap[g.FeatureId] = g;
-
-                    var overlayIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                    var planCountry = plan?.Country ?? UserSessionService.User.Country.Id;
-
-                    foreach (var item in overlayItems)
-                    {
-                        overlayIds.Add(item.FeatureId);
-
-                        if (item.WorldStateId is not null)
+                        if (!string.IsNullOrEmpty(overlayJson))
                         {
-                            // World-state feature — create plan geometry via POST + Data
-                            double[][]? origCoords = item.OriginalCoords;
-                            int? origTypeIndex = null;
+                            overlayItems = JsonSerializer.Deserialize<OverlayFeatureDto[]>(
+                                overlayJson,
+                                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
 
-                            // Always try to get original data from world state
-                            var originalCountry = item.OriginalCountry ?? 0;
-                            if (worldStateMap.TryGetValue(item.WorldStateId, out var wsGeo))
-                            {
-                                if (origCoords is null)
-                                    origCoords = wsGeo.Coordinates.Select(c => new[] { c[0], c[1] }).ToArray();
-                                origTypeIndex = wsGeo.TypeIndex;
-                                if (originalCountry <= 0)
-                                    originalCountry = wsGeo.Country;
-                            }
-
-                            var coordsChanged = origCoords is null || GeometryUtils.CoordsChanged(item.Coords, origCoords);
-                            var typeChanged = origTypeIndex.HasValue && item.TypeIndex != origTypeIndex.Value;
-                            var countryChanged = item.Country > 0 && item.Country != originalCountry;
-
-                            // Skip only if NEITHER coords, type NOR owner changed
-                            if (!coordsChanged && !typeChanged && !countryChanged)
-                                continue;
-
-                            // -1 means no owner
-                            var owner = item.Country > 0 ? item.Country : originalCountry > 0 ? originalCountry : -1;
-
-                            object persistentVal = int.TryParse(item.WorldStateId, out var wsInt)
-                                ? (object)wsInt : item.WorldStateId;
-                            var geoCallId = callId++;
-                            requests.Add(new
-                            {
-                                call_id = geoCallId,
-                                endpoint = "api/Geometry/Post",
-                                endpoint_data = JsonSerializer.Serialize(new
-                                {
-                                    geometry = JsonSerializer.Serialize(item.Coords),
-                                    country = owner,
-                                    layer = planLayerVal,
-                                    plan = planIdVal,
-                                    persistent = persistentVal,
-                                }),
-                                group = 5,
-                            });
-                            requests.Add(new
-                            {
-                                call_id = callId++,
-                                endpoint = "api/Geometry/Data",
-                                endpoint_data = JsonSerializer.Serialize(new
-                                {
-                                    id = $"!Ref:{geoCallId}",
-                                    data = "{}",
-                                    type = item.TypeIndex.ToString(),
-                                }),
-                                group = 10,
-                            });
+                            if (HostEnvironment.IsDevelopment())
+                                Console.WriteLine($"[SavePlanAsync] Deserialized {overlayItems?.Length ?? 0} overlay items");
                         }
-                        else if (planOwnGeo.TryGetValue(item.FeatureId, out var planGeo))
+                    }
+                    catch (TaskCanceledException tcex)
+                    {
+                        if (HostEnvironment.IsDevelopment())
                         {
-                            // Existing plan geometry — update if coordinates, type or owner changed
-                            var origCoords = planGeo.Coordinates.Select(c => new[] { c[0], c[1] }).ToArray();
-                            var coordsChanged = GeometryUtils.CoordsChanged(item.Coords, origCoords);
-                            var typeChanged = item.TypeIndex != planGeo.TypeIndex;
-                            var countryChanged = item.Country > 0 && item.Country != planGeo.Country;
+                            Console.WriteLine($"[SavePlanAsync] JS call was canceled!");
+                            Console.WriteLine($"[SavePlanAsync] TaskCanceledException: {tcex.Message}");
+                            Console.WriteLine($"[SavePlanAsync] Stack: {tcex.StackTrace}");
+                        }
+                        throw;
+                    }
+                    catch (Exception jsEx)
+                    {
+                        if (HostEnvironment.IsDevelopment())
+                        {
+                            Console.WriteLine($"[SavePlanAsync] JS call failed: {jsEx.GetType().Name}");
+                            Console.WriteLine($"[SavePlanAsync] Message: {jsEx.Message}");
+                        }
+                        throw;
+                    }
+                }
 
-                            if (!coordsChanged && !typeChanged && !countryChanged) continue;
+                // ── Geometry changes (groups 5 / 10) ─────────────────────────
+                if (overlayItems is not null)
+                {
+                    var planLayer = plan?.Layers.FirstOrDefault(l =>
+                        string.Equals(l.OriginalLayerId, editedLayerId, StringComparison.OrdinalIgnoreCase));
 
-                            object featureIdVal = int.TryParse(item.FeatureId, out var fidInt)
-                                ? (object)fidInt : item.FeatureId;
+                    // planLayerVal: object (!Ref string for new layers, int for existing)
+                    object? planLayerVal = null;
+                    if (planLayer is not null && int.TryParse(planLayer.LayerId, out var existingLayerIdInt))
+                        planLayerVal = existingLayerIdInt;
+                    else if (newLayerCallIds.TryGetValue(editedLayerId, out var newLcid))
+                        planLayerVal = $"!Ref:{newLcid}";
 
-                            // Geometry/Update sets both coordinates and owner
-                            if (coordsChanged || countryChanged)
+                    if (planLayerVal is not null)
+                    {
+                        var planOwnGeo = new Dictionary<string, PlanGeometryItem>(StringComparer.OrdinalIgnoreCase);
+                        if (planLayer is not null)
+                            foreach (var g in planLayer.Geometry) planOwnGeo[g.Id] = g;
+
+                        // For new plans the world state is empty (plan.StartDate == 0 default), use offset
+                        int planStartDate = plan?.StartDate ?? startMonthOffset;
+                        var worldState = GameSessionService.GetProjectedLayerGeometries(editedLayerId, planStartDate, plan?.PlanId ?? 0);
+                        var worldStateMap = new Dictionary<string, ParsedLayerGeometry>(StringComparer.OrdinalIgnoreCase);
+                        foreach (var g in worldState) worldStateMap[g.FeatureId] = g;
+
+                        var overlayIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                        var planCountry = plan?.Country ?? UserSessionService.User.Country.Id;
+
+                        foreach (var item in overlayItems)
+                        {
+                            overlayIds.Add(item.FeatureId);
+
+                            if (item.WorldStateId is not null)
                             {
+                                // World-state feature — create plan geometry via POST + Data
+                                double[][]? origCoords = item.OriginalCoords;
+                                string? origTypes = null;
+
+                                // Always try to get original data from world state
+                                var originalCountry = item.OriginalCountry ?? 0;
+                                if (worldStateMap.TryGetValue(item.WorldStateId, out var wsGeo))
+                                {
+                                    if (origCoords is null)
+                                        origCoords = wsGeo.Coordinates.Select(c => new[] { c[0], c[1] }).ToArray();
+                                    origTypes = wsGeo.Types;
+                                    if (originalCountry <= 0)
+                                        originalCountry = wsGeo.Country;
+                                }
+
+                                var coordsChanged = origCoords is null || GeometryUtils.CoordsChanged(item.Coords, origCoords);
+                                var typeChanged = origTypes is not null && item.Types != origTypes;
+                                var countryChanged = item.Country > 0 && item.Country != originalCountry;
+
+                                // Skip only if NEITHER coords, type NOR owner changed
+                                if (!coordsChanged && !typeChanged && !countryChanged)
+                                    continue;
+
+                                // -1 means no owner
+                                var owner = item.Country > 0 ? item.Country : originalCountry > 0 ? originalCountry : -1;
+
+                                object persistentVal = int.TryParse(item.WorldStateId, out var wsInt)
+                                    ? (object)wsInt : item.WorldStateId;
+                                var geoCallId = callId++;
                                 requests.Add(new
                                 {
-                                    call_id = callId++,
-                                    endpoint = "api/Geometry/Update",
+                                    call_id = geoCallId,
+                                    endpoint = "api/Geometry/Post",
                                     endpoint_data = JsonSerializer.Serialize(new
                                     {
-                                        id = featureIdVal,
-                                        country = item.Country > 0 ? item.Country
-                                            : planGeo.Country > 0 ? planGeo.Country : planCountry,
                                         geometry = JsonSerializer.Serialize(item.Coords),
+                                        country = owner,
+                                        layer = planLayerVal,
+                                        plan = planIdVal,
+                                        persistent = persistentVal,
                                     }),
                                     group = 5,
                                 });
-                            }
-
-                            // Update type if changed
-                            if (typeChanged)
-                            {
                                 requests.Add(new
                                 {
                                     call_id = callId++,
                                     endpoint = "api/Geometry/Data",
                                     endpoint_data = JsonSerializer.Serialize(new
                                     {
-                                        id = featureIdVal,
+                                        id = $"!Ref:{geoCallId}",
                                         data = "{}",
-                                        type = item.TypeIndex.ToString(),
+                                        type = item.Types,
+                                    }),
+                                    group = 10,
+                                });
+                            }
+                            else if (planOwnGeo.TryGetValue(item.FeatureId, out var planGeo))
+                            {
+                                // Existing plan geometry — update if coordinates, type or owner changed
+                                var origCoords = planGeo.Coordinates.Select(c => new[] { c[0], c[1] }).ToArray();
+                                var coordsChanged = GeometryUtils.CoordsChanged(item.Coords, origCoords);
+                                var typeChanged = item.Types != planGeo.Types;
+                                var countryChanged = item.Country > 0 && item.Country != planGeo.Country;
+
+                                if (!coordsChanged && !typeChanged && !countryChanged) continue;
+
+                                object featureIdVal = int.TryParse(item.FeatureId, out var fidInt)
+                                    ? (object)fidInt : item.FeatureId;
+
+                                // Geometry/Update sets both coordinates and owner
+                                if (coordsChanged || countryChanged)
+                                {
+                                    requests.Add(new
+                                    {
+                                        call_id = callId++,
+                                        endpoint = "api/Geometry/Update",
+                                        endpoint_data = JsonSerializer.Serialize(new
+                                        {
+                                            id = featureIdVal,
+                                            country = item.Country > 0 ? item.Country
+                                                : planGeo.Country > 0 ? planGeo.Country : planCountry,
+                                            geometry = JsonSerializer.Serialize(item.Coords),
+                                        }),
+                                        group = 5,
+                                    });
+                                }
+
+                                // Update type if changed
+                                if (typeChanged)
+                                {
+                                    requests.Add(new
+                                    {
+                                        call_id = callId++,
+                                        endpoint = "api/Geometry/Data",
+                                        endpoint_data = JsonSerializer.Serialize(new
+                                        {
+                                            id = featureIdVal,
+                                            data = "{}",
+                                            type = item.Types,
+                                        }),
+                                        group = 10,
+                                    });
+                                }
+                            }
+                            else
+                            {
+                                // New feature (TempId) — POST + Data
+                                var geoCallId = callId++;
+                                requests.Add(new
+                                {
+                                    call_id = geoCallId,
+                                    endpoint = "api/Geometry/Post",
+                                    endpoint_data = JsonSerializer.Serialize(new
+                                    {
+                                        geometry = JsonSerializer.Serialize(item.Coords),
+                                        country = item.Country > 0 ? item.Country : planCountry,
+                                        layer = planLayerVal,
+                                        plan = planIdVal,
+                                    }),
+                                    group = 5,
+                                });
+                                requests.Add(new
+                                {
+                                    call_id = callId++,
+                                    endpoint = "api/Geometry/Data",
+                                    endpoint_data = JsonSerializer.Serialize(new
+                                    {
+                                        id = $"!Ref:{geoCallId}",
+                                        data = "{}",
+                                        type = item.Types,
                                     }),
                                     group = 10,
                                 });
                             }
                         }
-                        else
+
+                        // Deleted plan-own geometry
+                        foreach (var (geomId, _) in planOwnGeo)
                         {
-                            // New feature (TempId) — POST + Data
-                            var geoCallId = callId++;
-                            requests.Add(new
-                            {
-                                call_id = geoCallId,
-                                endpoint = "api/Geometry/Post",
-                                endpoint_data = JsonSerializer.Serialize(new
-                                {
-                                    geometry = JsonSerializer.Serialize(item.Coords),
-                                    country = item.Country > 0 ? item.Country : planCountry,
-                                    layer = planLayerVal,
-                                    plan = planIdVal,
-                                }),
-                                group = 5,
-                            });
+                            if (overlayIds.Contains(geomId)) continue;
+                            object featureIdVal = int.TryParse(geomId, out var gidInt)
+                                ? (object)gidInt : geomId;
                             requests.Add(new
                             {
                                 call_id = callId++,
-                                endpoint = "api/Geometry/Data",
-                                endpoint_data = JsonSerializer.Serialize(new
-                                {
-                                    id = $"!Ref:{geoCallId}",
-                                    data = "{}",
-                                    type = item.TypeIndex.ToString(),
-                                }),
-                                group = 10,
+                                endpoint = "api/Geometry/Delete",
+                                endpoint_data = JsonSerializer.Serialize(new { id = featureIdVal }),
+                                group = 4,
                             });
                         }
-                    }
 
-                    // Deleted plan-own geometry
-                    foreach (var (geomId, _) in planOwnGeo)
-                    {
-                        if (overlayIds.Contains(geomId)) continue;
-                        object featureIdVal = int.TryParse(geomId, out var gidInt)
-                            ? (object)gidInt : geomId;
-                        requests.Add(new
+                        // Deleted world-state features
+                        foreach (var wsId in deletedWorldStateIds)
                         {
-                            call_id = callId++,
-                            endpoint = "api/Geometry/Delete",
-                            endpoint_data = JsonSerializer.Serialize(new { id = featureIdVal }),
-                            group = 4,
-                        });
-                    }
+                            bool replaced = overlayItems.Any(o =>
+                                string.Equals(o.WorldStateId, wsId, StringComparison.OrdinalIgnoreCase));
+                            if (replaced) continue;
 
-                    // Deleted world-state features
-                    foreach (var wsId in _deletedWorldStateIds)
-                    {
-                        bool replaced = overlayItems.Any(o =>
-                            string.Equals(o.WorldStateId, wsId, StringComparison.OrdinalIgnoreCase));
-                        if (replaced) continue;
-
-                        object wsIdVal = int.TryParse(wsId, out var wsInt2)
-                            ? (object)wsInt2 : wsId;
-                        requests.Add(new
-                        {
-                            call_id = callId++,
-                            endpoint = "api/Geometry/MarkForDelete",
-                            endpoint_data = JsonSerializer.Serialize(new
+                            object wsIdVal = int.TryParse(wsId, out var wsInt2)
+                                ? (object)wsInt2 : wsId;
+                            requests.Add(new
                             {
-                                id = wsIdVal,
-                                plan = planIdVal,
-                                layer = planLayerVal,
-                            }),
-                            group = 4,
-                        });
-                    }
-
-                    // Restored world-state features (previously deleted, now undeleted)
-                    if (planLayer is not null)
-                    {
-                        var currentlyDeletedIds = planLayer.DeletedPersistentIds ?? [];
-                        foreach (var deletedId in currentlyDeletedIds)
-                        {
-                            // If this ID was in plan's deletedIds but is NOT in our current _deletedWorldStateIds,
-                            // it means the user restored it in this edit session
-                            if (!_deletedWorldStateIds.Contains(deletedId))
-                            {
-                                object wsIdVal = int.TryParse(deletedId, out var wsInt3)
-                                    ? (object)wsInt3 : deletedId;
-                                requests.Add(new
+                                call_id = callId++,
+                                endpoint = "api/Geometry/MarkForDelete",
+                                endpoint_data = JsonSerializer.Serialize(new
                                 {
-                                    call_id = callId++,
-                                    endpoint = "api/Geometry/UnmarkForDelete",
-                                    endpoint_data = JsonSerializer.Serialize(new
+                                    id = wsIdVal,
+                                    plan = planIdVal,
+                                    layer = planLayerVal,
+                                }),
+                                group = 4,
+                            });
+                        }
+
+                        // Restored world-state features (previously deleted, now undeleted)
+                        if (planLayer is not null)
+                        {
+                            var currentlyDeletedIds = planLayer.DeletedPersistentIds ?? [];
+                            foreach (var deletedId in currentlyDeletedIds)
+                            {
+                                // If this ID was in plan's deletedIds but is NOT in our current deletedWorldStateIds,
+                                // it means the user restored it in this edit session
+                                if (!deletedWorldStateIds.Contains(deletedId))
+                                {
+                                    object wsIdVal = int.TryParse(deletedId, out var wsInt3)
+                                        ? (object)wsInt3 : deletedId;
+                                    requests.Add(new
                                     {
-                                        id = wsIdVal,
-                                        plan = planIdVal,
-                                    }),
-                                    group = 4,
-                                });
+                                        call_id = callId++,
+                                        endpoint = "api/Geometry/UnmarkForDelete",
+                                        endpoint_data = JsonSerializer.Serialize(new
+                                        {
+                                            id = wsIdVal,
+                                            plan = planIdVal,
+                                        }),
+                                        group = 4,
+                                    });
+                                }
                             }
                         }
                     }
@@ -679,12 +722,10 @@ public partial class PlanDetailsSave : GameComponentBase, IDisposable
             }
 
             // Stop geometry editing if active
-            if (_geometryEditedLayerId is not null && _mapModule is not null)
+            if (_geometryEdits.Count > 0 && _mapModule is not null)
                 await _mapModule.InvokeVoidAsync("stopGeometryEditing");
 
             _editWsConfirmationTcs = null;
-            _geometryEditedLayerId = null;
-            _deletedWorldStateIds.Clear();
 
             await OnSavingChanged.InvokeAsync(false);
             return true;

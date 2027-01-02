@@ -1,5 +1,19 @@
 namespace MSPChallenge_Client_Browser.Models;
 
+/// <summary>
+/// A geometry's types as the server writes them: a comma-separated list, with several entries only on
+/// multi-type layers. Formatted in a fixed order so that equal selections compare as equal.
+/// </summary>
+public static class GeometryTypes
+{
+    public static IReadOnlyList<int> Parse(string? types) =>
+        (types ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(t => int.TryParse(t, out var index) ? index : 0)
+            .ToList();
+
+    public static string Format(IEnumerable<int> types) => string.Join(",", types.Distinct().Order());
+}
+
 /// <summary>Parsed geometry from base layer data.</summary>
 public sealed record ParsedGeometry(
     string                  FeatureId,
@@ -15,12 +29,15 @@ public sealed record ParsedLayerGeometry(
         IReadOnlyList<double[]> Coordinates,
         string PersistentId = "",
         int Country = 0,
-        IReadOnlyList<int>? TypeIndices = null);
+        IReadOnlyList<int>? TypeIndices = null)
+{
+    public string Types => GeometryTypes.Format(TypeIndices is { Count: > 0 } ? TypeIndices : [TypeIndex]);
+}
 
 /// <summary>Overlay feature data from JavaScript map for plan geometry editing.</summary>
 public sealed record OverlayFeatureDto(
     string FeatureId,
-    int TypeIndex,
+    string Types,
     string? WorldStateId,
     double[][]? OriginalCoords,
     double[][] Coords,
@@ -33,7 +50,9 @@ public sealed record PlanProjectionFeature(
     string                  GeoType,
     string                  Id,
     int                     TypeIndex,
-    IReadOnlyList<double[]> Coordinates);
+    IReadOnlyList<double[]> Coordinates,
+    string                  PersistentId = "",
+    int                     Country = 0);
 
 /// <summary>
 /// Aggregated world-state projection contributed by every finalised plan before a cutoff month:

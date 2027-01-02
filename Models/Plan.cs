@@ -9,18 +9,18 @@ public sealed record Plan(
     int Country = 0,
     int StartDate = 0,
     int ConstructionTime = 0,
-    IReadOnlyList<string>? PolicyNames = null,
     IReadOnlyList<string>? PolicyTypes = null,
     IReadOnlyList<PlanLayerData>? Layers = null,
     int MessageCount = 0,
     IReadOnlyDictionary<int, int>? Votes = null,
     int LockedByUserId = 0,
     IReadOnlyList<EnergyGridDefinition>? EnergyGrids = null,
-    IReadOnlyList<PlanFishingEffort>? FishingEfforts = null)
+    IReadOnlyList<PlanFishingEffort>? FishingEfforts = null,
+    IReadOnlyList<PlanShippingSafetyZone>? ShippingSafetyZones = null)
 {
     /// <summary>The values this plan's "fishing" policy sets, if any.</summary>
     public IReadOnlyList<PlanFishingEffort> FishingEfforts { get; init; } = FishingEfforts ?? [];
-    public IReadOnlyList<string> PolicyNames { get; init; } = PolicyNames ?? [];
+    public IReadOnlyList<PlanShippingSafetyZone> ShippingSafetyZones { get; init; } = ShippingSafetyZones ?? [];
     public IReadOnlyList<string> PolicyTypes { get; init; } = PolicyTypes ?? [];
     public IReadOnlyList<PlanLayerData> Layers { get; init; } = Layers ?? [];
     public IReadOnlyDictionary<int, int> Votes { get; init; } = Votes ?? new Dictionary<int, int>();
@@ -45,8 +45,10 @@ public sealed record PlanGeometryItem(
     /// <summary>Owning country of the geometry as sent by the server; 0 when absent.</summary>
     int    Country      = 0,
     /// <summary>Every type of a multi-type geometry; <see cref="TypeIndex"/> is used when absent.</summary>
-    IReadOnlyList<int>? TypeIndices = null);
-
+    IReadOnlyList<int>? TypeIndices = null)
+{
+    public string Types => GeometryTypes.Format(TypeIndices is { Count: > 0 } ? TypeIndices : [TypeIndex]);
+}
 
 public sealed record PlanRestrictionIssue(
         string  Severity,

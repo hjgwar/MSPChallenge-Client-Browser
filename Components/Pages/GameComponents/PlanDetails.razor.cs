@@ -56,6 +56,7 @@ public partial class PlanDetails : GameComponentBase, IDisposable
     private HashSet<string> _editPlanLayerIds = [];
     private HashSet<string> _editPolicyTypes = [];
     private readonly FishingEffortDraft _fishingDraft = new();
+    private readonly ShippingSafetyZoneDraft _shippingDraft = new();
     private int EditStartDate => (_editStartYear - GameSessionService.GameStartYear) * 12 + _editStartMonth - 1;
     private string? _enterEditError;
     private int? _lastDisplayedPlanId;
@@ -97,6 +98,19 @@ public partial class PlanDetails : GameComponentBase, IDisposable
         {
             await DisplaySelectedPlanAsync();
         }
+
+        if (Map is not null && _detailPlan is not null)
+        {
+            var editing = GameUIStateService.EditMode;
+            await Map.SetShippingZonePlanAsync(
+                editing ? _detailPlan with { StartDate = EditStartDate } : _detailPlan,
+                editing ? _shippingDraft : null);
+        }
+    }
+
+    // Being an event callback's target re-renders this component, which redraws the zones.
+    private void OnShippingDraftChanged()
+    {
     }
 
     private void OnStateChanged()
@@ -169,14 +183,10 @@ public partial class PlanDetails : GameComponentBase, IDisposable
         _editDescription = newDescription;
     }
 
-    private void OnStartMonthChanged(int month)
+    private void OnStartDateChanged((int Year, int Month) date)
     {
-        _editStartMonth = month;
-    }
-
-    private void OnStartYearChanged(int year)
-    {
-        _editStartYear = year;
+        (_editStartYear, _editStartMonth) = date;
+        _editError = null; // an earlier complaint about the date no longer applies
     }
 
     public async Task ClosePlanDetailAsync()
@@ -367,8 +377,7 @@ public partial class PlanDetails : GameComponentBase, IDisposable
         // the edited layer ID to know which overlay to read, and the set of
         // world-state features the player deleted in this edit session.
         PlanDetailsSaveInstance.SetMapModule(Map?.MapJSModule);
-        PlanDetailsSaveInstance.SetGeometryEditedLayerId(PlanLayersInstance.GeometryEditedLayerId);
-        PlanDetailsSaveInstance.SetDeletedWorldStateIds(PlanLayersInstance.DeletedWorldStateIds);
+        PlanDetailsSaveInstance.SetGeometryEdits(PlanLayersInstance.GeometryEdits);
 
         var success = await PlanDetailsSaveInstance.SavePlanAsync();
 
@@ -444,6 +453,7 @@ public partial class PlanDetails : GameComponentBase, IDisposable
                     coords = g.Coordinates.Select(c => new[] { c[0], c[1] }).ToArray(),
                     isNew = string.IsNullOrEmpty(g.PersistentId) || g.Id == g.PersistentId,
                     mspType = g.TypeIndex,
+                    types = g.Types,
                     country = g.Country
                 })
                 .ToList();
@@ -472,7 +482,7 @@ public partial class PlanDetails : GameComponentBase, IDisposable
         // Apply plan projection to show world state at plan start date
         if (Map is not null)
         {
-            await Map.ApplyPlanProjectionAsync(plan.StartDate, currentPlan: plan);
+            await Map.ApplyPlanProjectionAsync(plan);
         }
 
         StateHasChanged();

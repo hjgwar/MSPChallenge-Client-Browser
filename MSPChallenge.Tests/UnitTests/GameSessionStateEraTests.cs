@@ -169,9 +169,10 @@ public class GameSessionServiceEraTests
     {
         // Arrange
         var state = CreateTestState();
+        state.GameEraTotalMonths = 0;
         state.ApplyGameLatest(JsonDocument.Parse("""
         {
-            "month": 100
+            "month": 300
         }
         """).RootElement);
 

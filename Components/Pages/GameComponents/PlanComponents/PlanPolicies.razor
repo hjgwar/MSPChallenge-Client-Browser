@@ -2,15 +2,6 @@
 @using MSPChallenge_Client_Browser.Components.Pages.GameComponents.PlanComponents.PlanPanelComponents
 @using MSPChallenge_Client_Browser.Components.Icons
 <div class="plan-detail-policies-list d-flex flex-column gap-1 overflow-y-auto pe-auto">
-    @{
-        var _displayedPolicyNames = GameUIStateService.EditMode
-            ? _editPolicyTypes
-                .Select(pt => GameSessionService.AvailablePolicies.FirstOrDefault(ap => ap.PolicyType == pt)?.DisplayName)
-                .OfType<string>()
-                .OrderBy(n => n)
-                .ToList()
-            : _detailPlan.PolicyNames.ToList();
-    }
     @if (GameUIStateService.EditMode)
     {
         @foreach (var _editPolicyType in _editPolicyTypes.OrderBy(pt => GameSessionService.AvailablePolicies.FirstOrDefault(ap => ap.PolicyType == pt)?.DisplayName ?? ""))
@@ -31,7 +22,7 @@
     }
     else
     {
-        if (_detailPlan.PolicyTypes.Count == 0 && _displayedPolicyNames.Count == 0)
+        if (_detailPlan.PolicyTypes.Count == 0)
         {
             <div class="d-flex align-items-center gap-2 text-light text-opacity-75 lh-sm">
                 <StarIcon />
@@ -42,50 +33,46 @@
         {
             @for (int i = 0; i < _detailPlan.PolicyTypes.Count; i++)
             {
-                var _policyType = _detailPlan.PolicyTypes[i];
-                var _policyName = i < _detailPlan.PolicyNames.Count
-                    ? _detailPlan.PolicyNames[i]
-                    : (GameSessionService.AvailablePolicies.FirstOrDefault(ap => ap.PolicyType == _policyType)?.DisplayName ?? _policyType);
-                if (string.Equals(_policyType, "fishing", StringComparison.OrdinalIgnoreCase))
-                {
-                    <button class="link-light link-opacity-75 link-opacity-100-hover d-flex align-items-center gap-2 w-100 bg-transparent border-0 p-0 text-start lh-sm"
-                            type="button" title="View fishing efforts"
-                            @onclick="@(async () => await OpenPolicyToolAsync(_policyType))">
-                        <StarIcon />
-                        <span>@_policyName</span>
-                    </button>
-                }
-                else
-                {
-                    <div class="d-flex align-items-center gap-2 text-light text-opacity-75 lh-sm">
-                        <StarIcon />
-                        <span>@_policyName</span>
-                    </div>
-                }
+                string? _policyType = _detailPlan.PolicyTypes[i];
+                string? _policyName = GameSessionService.AvailablePolicies.FirstOrDefault(ap => ap.PolicyType == _policyType)?.DisplayName ?? _policyType;
+                bool _isPolicyToolActive = _policyToolPolicyType == _policyType;
+                <button class="btn btn-outline-light d-flex align-items-center gap-2 w-100 text-start py-1 px-2 lh-sm @(_isPolicyToolActive ? "active" : "")"
+                        type="button"
+                        @onclick="@(async () => await OpenPolicyToolAsync(_policyType))">
+                    <StarIcon />
+                    <span>@_policyName</span>
+                </button>
             }
         }
     }
 </div>
-@if (_policyToolPolicyType == "fishing" || GameUIStateService.EditMode)
-{
-    <div class="position-relative overflow-visible">
-        @if (_policyToolPolicyType == "fishing")
+
+<div class="position-relative overflow-visible">
+    @if (_policyToolPolicyType == "fishing")
+    {
+        <PlanPanelFishingEffort Plan="@_datedPlan"
+                                Draft="@FishingDraft"
+                                OnClose="CloseSubPanel" />
+    }
+    @if (_policyToolPolicyType == "shipping")
+    {
+        <PlanPanelShippingSafetyZones Plan="@_datedPlan"
+                                      EditPlanLayerIds="@EditPlanLayerIds"
+                                      Draft="@ShippingDraft"
+                                      OnDraftChanged="@OnShippingDraftChanged"
+                                      OnClose="CloseSubPanel" />
+    }
+
+    @if (GameUIStateService.EditMode)
+    {
+        @if (_policyPickerOpen)
         {
-            <PlanPanelFishingEffort Plan="@_fishingPlan"
-                                    Draft="@FishingDraft"
-                                    OnClose="CloseSubPanel" />
+            <PlanPanelPolicyPicker SelectedPolicyTypes="@_editPolicyTypes" 
+                                    OnTogglePolicyType="@OnTogglePolicyType" 
+                                    OnClose="@TogglePolicyPicker" />
         }
-        @if (GameUIStateService.EditMode)
-        {
-            @if (_policyPickerOpen)
-            {
-                <PlanPanelPolicyPicker SelectedPolicyTypes="@_editPolicyTypes" 
-                                       OnTogglePolicyType="@OnTogglePolicyType" 
-                                       OnClose="@TogglePolicyPicker" />
-            }
-            <button class="btn btn-outline-secondary w-100 mt-1 py-1 px-2" type="button" disabled="@EditSaving" @onclick="TogglePolicyPicker">
-                Add or remove policies
-            </button>
-        }
-    </div>
-}
+        <button class="btn btn-outline-secondary w-100 mt-1 py-1 px-2" type="button" disabled="@EditSaving" @onclick="TogglePolicyPicker">
+            Add or remove policies
+        </button>
+    }
+</div>

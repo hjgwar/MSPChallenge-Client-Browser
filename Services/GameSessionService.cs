@@ -119,9 +119,9 @@ public sealed partial class GameSessionService : IAsyncDisposable
 
     // ── Change notification ────────────────────────────────────────────────────
     /// <summary>
-    /// Raised on a background thread when live WebSocket state has been updated,
-    /// or when UI state in <see cref="GameUIStateService"/> changes (via relay).
-    /// Subscribers must marshal to the Blazor UI thread via InvokeAsync.
+    /// Raised on the Blazor circuit when live WebSocket state has been updated (see
+    /// <see cref="WebSocketService.MessageReceived"/>), or when UI state in
+    /// <see cref="GameUIStateService"/> changes (via relay).
     /// </summary>
     public event Action? Changed;
 
@@ -294,7 +294,7 @@ public sealed partial class GameSessionService : IAsyncDisposable
                                         var typeStr = ConversionUtils.GetStringProp(g, "type")       ?? "0";
                                         var typeIdx = int.TryParse(typeStr, out var ti) ? ti : 0;
                                         var geoCountry = ConversionUtils.GetIntProp(g, "country");
-                                        geometries.Add(new PlanGeometryItem(pts, geoId, persId, typeIdx, geoCountry, ParseTypeIndices(typeStr)));
+                                        geometries.Add(new PlanGeometryItem(pts, geoId, persId, typeIdx, geoCountry, GeometryTypes.Parse(typeStr)));
                                     }
                                 }
                             }
@@ -319,32 +319,22 @@ public sealed partial class GameSessionService : IAsyncDisposable
                     .DefaultIfEmpty(0)
                     .Max();
 
-                var policyNames = new List<string>();
                 var policyTypes = new List<string>();
                 var energyGrids = new List<EnergyGridDefinition>();
                 var fishingEfforts = new List<PlanFishingEffort>();
+                var shippingSafetyZones = new List<PlanShippingSafetyZone>();
                 if (p.TryGetProperty("policies", out var polEl) && polEl.ValueKind == JsonValueKind.Array)
                 {
                     foreach (var pol in polEl.EnumerateArray())
                     {
                         var ptype = ConversionUtils.GetStringProp(pol, "policy_type")?.ToLowerInvariant();
-                        var display = ptype switch
-                        {
-                            "fishing"  => "Fishing Effort",
-                            "energy"   => "Energy Distribution",
-                            "shipping" => "Shipping Safety Zones",
-                            _          => null
-                        };
-                        if (display is not null && !policyNames.Contains(display))
-                        {
-                            policyNames.Add(display);
-                            policyTypes.Add(ptype!);
-                        }
-
+                        policyTypes.Add(ptype!);
                         if (ptype == "energy")
                             energyGrids.AddRange(ParseEnergyGrids(pol));
                         else if (ptype == "fishing")
                             fishingEfforts.AddRange(ParsePlanFishingEfforts(pol));
+                        else if (ptype == "shipping")
+                            shippingSafetyZones.AddRange(ParsePlanShippingSafetyZones(pol));
                     }
                 }
 
@@ -398,14 +388,15 @@ public sealed partial class GameSessionService : IAsyncDisposable
                     Country: country,
                     StartDate: startdate,
                     ConstructionTime: constructionTime,
-                    PolicyNames: policyNames,
                     PolicyTypes: policyTypes,
                     Layers: planLayers,
                     MessageCount: msgCount,
                     Votes: votes,
                     LockedByUserId: lockedByUserId,
                     EnergyGrids: energyGrids,
-                    FishingEfforts: fishingEfforts);
+                    FishingEfforts: fishingEfforts,
+                    ShippingSafetyZones: shippingSafetyZones
+                );
 
                 var idx = _plans.FindIndex(e => e.PlanId == id);
                 if (idx >= 0)
@@ -563,9 +554,9 @@ public sealed partial class GameSessionService : IAsyncDisposable
     }
 
     // ── Geometry caches for plan calculations ──────────────────────────────────
-    private readonly Dictionary<string, List<ParsedLayerGeometry>> _parsedLayerGeometryCache   = [];
-    private readonly Dictionary<string, List<ParsedLayerGeometry>> _projectedGeometryCache     = [];
-    private readonly Dictionary<int, PlanProjection> _finalizedPlanProjectionCache = [];
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, List<ParsedLayerGeometry>> _parsedLayerGeometryCache = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, List<ParsedLayerGeometry>> _projectedGeometryCache   = new();
+    private readonly Dictionary<(int StartDate, int PlanId), PlanProjection> _finalizedPlanProjectionCache = [];
     private readonly Dictionary<int, PlanProjection> _viewingTimeProjectionCache   = [];
     private PlanProjection? _implementedPlansProjectionCache;
 
@@ -582,15 +573,22 @@ public sealed partial class GameSessionService : IAsyncDisposable
 
     /// <summary>
     /// Parses and caches layer geometry from MapLayerSnapshots.
-    /// Returns cached data if available.
+    /// <summary>
+    /// Parses and caches layer geometry from MapLayerSnapshots.
+    /// Returns cached data if available. Safe to call from several threads.
     /// </summary>
     public List<ParsedLayerGeometry> GetParsedLayerGeometries(string layerId)
     {
         if (_parsedLayerGeometryCache.TryGetValue(layerId, out var cached))
             return cached;
 
+        // Only a completely parsed list may be cached: other threads read it as soon as it is.
+        return _parsedLayerGeometryCache.GetOrAdd(layerId, ParseLayerGeometries(layerId));
+    }
+
+    private List<ParsedLayerGeometry> ParseLayerGeometries(string layerId)
+    {
         var parsed = new List<ParsedLayerGeometry>();
-        _parsedLayerGeometryCache[layerId] = parsed;
 
         var snapshot = MapLayerSnapshots.FirstOrDefault(s => string.Equals(s.LayerId, layerId, StringComparison.OrdinalIgnoreCase));
         if (snapshot is null || string.IsNullOrWhiteSpace(snapshot.VectorGeometriesJson))
@@ -629,7 +627,7 @@ public sealed partial class GameSessionService : IAsyncDisposable
                     else if (typeElement.ValueKind == JsonValueKind.String)
                     {
                         int.TryParse(typeElement.GetString(), out typeIndex);
-                        typeIndices = ParseTypeIndices(typeElement.GetString());
+                        typeIndices = GeometryTypes.Parse(typeElement.GetString());
                     }
                 }
 
@@ -644,69 +642,71 @@ public sealed partial class GameSessionService : IAsyncDisposable
         return parsed;
     }
 
-    /// <summary>Parses a geometry's type, a comma-separated list on multi-type layers.</summary>
-    private static IReadOnlyList<int> ParseTypeIndices(string? types) =>
-        (types ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(t => int.TryParse(t, out var index) ? index : 0)
-            .ToList();
+    /// <summary>
+    /// Plans are ordered by start month and then id, as in Unity. A plan that isn't saved yet (id 0)
+    /// comes after every existing plan in its month.
+    /// </summary>
+    private static bool PlanPrecedes(Plan other, int startDate, int planId)
+    {
+        var id = planId > 0 ? planId : int.MaxValue;
+        return other.PlanId != planId && (other.StartDate < startDate || (other.StartDate == startDate && other.PlanId < id));
+    }
+
+    /// <summary>The plans a later plan builds on: those before it that left Design and weren't archived.</summary>
+    private IEnumerable<Plan> GetFinalisedPlansBefore(int startDate, int planId) =>
+        _plans
+            .Where(p => Utils.PlanCalculations.PlanStates.IsFinalisedPlanState(p.State) && PlanPrecedes(p, startDate, planId))
+            .OrderBy(p => p.StartDate)
+            .ThenBy(p => p.PlanId);
+
+    private static string PersistentKey(string persistentId, string id) =>
+        string.IsNullOrEmpty(persistentId) ? id : persistentId;
+
+    /// <summary>The persistent ids a plan layer deletes or replaces.</summary>
+    private static HashSet<string> SupersededIds(PlanLayerData planLayer)
+    {
+        var ids = new HashSet<string>(planLayer.DeletedPersistentIds, StringComparer.OrdinalIgnoreCase);
+        foreach (var geo in planLayer.Geometry)
+        {
+            if (!string.IsNullOrEmpty(geo.PersistentId) && geo.PersistentId != geo.Id)
+                ids.Add(geo.PersistentId);
+        }
+        return ids;
+    }
 
     /// <summary>
-    /// Returns projected geometry for a layer at a given point in time (before a plan's start date).
-    /// Projects baseline geometry with all finalised plan modifications that occurred before the specified date.
-    /// Results are cached per layer-date combination.
+    /// Returns a layer's geometry as a plan finds it: the base layer with the changes of every
+    /// finalised plan before it (see <see cref="PlanPrecedes"/>). Results are cached.
     /// </summary>
-    public List<ParsedLayerGeometry> GetProjectedLayerGeometries(string layerId, int beforeStartDate)
+    public List<ParsedLayerGeometry> GetProjectedLayerGeometries(string layerId, int startDate, int planId)
     {
-        var cacheKey = $"{layerId}\x01{beforeStartDate}";
+        var cacheKey = $"{layerId}\x01{startDate}\x01{planId}";
         if (_projectedGeometryCache.TryGetValue(cacheKey, out var cached))
             return cached;
 
-        var baseline = GetParsedLayerGeometries(layerId);
+        var projected = ApplyPlanGeometry(layerId, GetFinalisedPlansBefore(startDate, planId));
+        _projectedGeometryCache[cacheKey] = projected;
+        return projected;
+    }
 
-        var priorPlans = Plans
-            .Where(p => p.StartDate < beforeStartDate && Utils.PlanCalculations.PlanStates.IsFinalisedPlanState(p.State))
-            .OrderBy(p => p.StartDate)
-            .ThenBy(p => p.PlanId)
-            .ToList();
+    /// <summary>A layer's base geometry with the changes of the given plans, applied in order.</summary>
+    private List<ParsedLayerGeometry> ApplyPlanGeometry(string layerId, IEnumerable<Plan> plans)
+    {
+        var geometries = GetParsedLayerGeometries(layerId).ToList();
 
-        if (priorPlans.Count == 0)
+        foreach (var plan in plans)
         {
-            _projectedGeometryCache[cacheKey] = baseline;
-            return baseline;
-        }
-
-        var deletedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var additions  = new List<ParsedLayerGeometry>();
-
-        foreach (var priorPlan in priorPlans)
-        {
-            var planLayer = priorPlan.Layers.FirstOrDefault(l =>
+            var planLayer = plan.Layers.FirstOrDefault(l =>
                 string.Equals(l.OriginalLayerId, layerId, StringComparison.OrdinalIgnoreCase));
             if (planLayer is null) continue;
 
-            foreach (var deletedId in planLayer.DeletedPersistentIds)
-                deletedIds.Add(deletedId);
-
-            foreach (var geo in planLayer.Geometry)
-            {
-                bool isModification = !string.IsNullOrEmpty(geo.PersistentId) && geo.PersistentId != geo.Id;
-                if (isModification)
-                    deletedIds.Add(geo.PersistentId);
-                additions.Add(new ParsedLayerGeometry(
-                    geo.Id, geo.TypeIndex, geo.Coordinates, geo.PersistentId, geo.Country, geo.TypeIndices));
-            }
+            var superseded = SupersededIds(planLayer);
+            geometries.RemoveAll(g => superseded.Contains(PersistentKey(g.PersistentId, g.FeatureId)));
+            geometries.AddRange(planLayer.Geometry.Select(geo => new ParsedLayerGeometry(
+                geo.Id, geo.TypeIndex, geo.Coordinates, geo.PersistentId, geo.Country, geo.TypeIndices)));
         }
 
-        var projected = new List<ParsedLayerGeometry>(baseline.Count + additions.Count);
-        foreach (var geo in baseline)
-        {
-            if (!deletedIds.Contains(geo.FeatureId))
-                projected.Add(geo);
-        }
-        projected.AddRange(additions);
-
-        _projectedGeometryCache[cacheKey] = projected;
-        return projected;
+        return geometries;
     }
 
     /// <summary>
@@ -728,18 +728,19 @@ public sealed partial class GameSessionService : IAsyncDisposable
                 if (!hidden.TryGetValue(planLayer.OriginalLayerId, out var ids))
                     hidden[planLayer.OriginalLayerId] = ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-                foreach (var deletedId in planLayer.DeletedPersistentIds)
-                    ids.Add(deletedId);
+                var superseded = SupersededIds(planLayer);
+                ids.UnionWith(superseded);
+                // An earlier plan's geometry that this one deletes or replaces must not be drawn either.
+                added.RemoveAll(a => a.LayerId == planLayer.OriginalLayerId
+                    && superseded.Contains(PersistentKey(a.PersistentId, a.Id)));
 
                 var geoType = LayerEntries.FirstOrDefault(e => e.LayerId == planLayer.OriginalLayerId)?.GeoType ?? "";
 
                 foreach (var geo in planLayer.Geometry)
                 {
-                    if (!string.IsNullOrEmpty(geo.PersistentId) && geo.PersistentId != geo.Id)
-                        ids.Add(geo.PersistentId);
-
                     if (geo.Coordinates.Count > 0)
-                        added.Add(new PlanProjectionFeature(planLayer.OriginalLayerId, geoType, geo.Id, geo.TypeIndex, geo.Coordinates));
+                        added.Add(new PlanProjectionFeature(planLayer.OriginalLayerId, geoType, geo.Id, geo.TypeIndex,
+                            geo.Coordinates, geo.PersistentId, geo.Country));
                 }
             }
         }
@@ -748,22 +749,18 @@ public sealed partial class GameSessionService : IAsyncDisposable
     }
 
     /// <summary>
-    /// Returns the aggregated hide/add projection contributed by every finalised plan that started
-    /// before <paramref name="cutoffMonth"/>, across all layers those plans touch. Used to render
-    /// prior plans' world-state impact when a later plan is selected on the map.
-    /// Cached per cutoff month; invalidated whenever plan data changes (see <see cref="ApplyGameLatest"/>).
+    /// Returns the aggregated hide/add projection contributed by every finalised plan before the given
+    /// one, across all layers those plans touch. Used to render prior plans' world-state impact when a
+    /// later plan is selected on the map.
+    /// Cached per month and plan; invalidated whenever plan data changes (see <see cref="ApplyGameLatest"/>).
     /// </summary>
-    public PlanProjection GetFinalizedPlansProjection(int cutoffMonth)
+    public PlanProjection GetFinalizedPlansProjection(int startDate, int planId)
     {
-        if (_finalizedPlanProjectionCache.TryGetValue(cutoffMonth, out var cached))
+        if (_finalizedPlanProjectionCache.TryGetValue((startDate, planId), out var cached))
             return cached;
 
-        var relevantPlans = _plans
-            .Where(p => p.StartDate < cutoffMonth && Utils.PlanCalculations.PlanStates.IsFinalisedPlanState(p.State))
-            .OrderBy(p => p.StartDate).ThenBy(p => p.PlanId);
-
-        var projection = BuildPlanProjection(relevantPlans);
-        _finalizedPlanProjectionCache[cutoffMonth] = projection;
+        var projection = BuildPlanProjection(GetFinalisedPlansBefore(startDate, planId));
+        _finalizedPlanProjectionCache[(startDate, planId)] = projection;
         return projection;
     }
 
@@ -861,6 +858,7 @@ public sealed partial class GameSessionService : IAsyncDisposable
     {
         _parsedLayerGeometryCache.Clear();
         _projectedGeometryCache.Clear();
+        _zoneOwnerCache.Clear();
         _finalizedPlanProjectionCache.Clear();
         _viewingTimeProjectionCache.Clear();
         _implementedPlansProjectionCache = null;

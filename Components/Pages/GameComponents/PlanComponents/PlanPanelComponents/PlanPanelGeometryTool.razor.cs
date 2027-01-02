@@ -15,10 +15,10 @@ public partial class PlanPanelGeometryTool
         await OnClose.InvokeAsync();
     }
 
-    private async Task ToggleGeometryTypeBitAsync(int bitIndex)
+    private async Task ToggleGeometryTypeAsync(int idx)
     {
         if (Parent is not null)
-            await Parent.ToggleGeometryTypeBitAsync(bitIndex);
+            await Parent.ToggleGeometryTypeAsync(idx);
     }
 
     private async Task SetGeometryTypeIndexAsync(int idx)
